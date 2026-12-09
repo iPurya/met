@@ -1,0 +1,418 @@
+
+=== INTEGRITY ===
+size bytes 341328767 = 341.3 MB / 325.5 MiB
+LFS pointer: False | BOM: True
+CRLF 644377 | all LF 644377 | all CR 644377
+strict UTF-8: OK | U+FFFD: 0 | NBSP: 152 | mojibake 'Ã©': 0 'â€': 0
+
+read_csv({}) 4.8s shape=(503713, 54) mem=553 MB
+  WARN DtypeWarning Columns (0: Gallery Number, 1: AccessionYear, 2: Culture, 3: Period, 4: Dynasty, 5: Reign, 6: Portfolio, 7: Constituent ID, 8: Geography Type, 9: City, 10: State, 11: County, 12: Country, 13: Region, 14: Subregion, 15: Locale, 16: Locus, 17: Excavation, 18: River, 19: Classification, 20: Rights and Reproduction) have mixed types. Specify dtype option on import or set low_memory=False.
+
+read_csv({'low_memory': False}) 6.5s shape=(503713, 54) mem=515 MB
+{'str': 47, 'bool': 3, 'int64': 3, 'object': 1}
+mixed py types: {}
+literal strings pandas silently turns into NaN: {'Title': {'None': 147}, 'Dimensions': {'N/A': 1}, 'Credit Line': {'N/A': 1}}
+
+=== SHAPE ===
+(503713, 54) ['Object Number', 'Is Highlight', 'Is Timeline Work', 'Is Public Domain', 'Object ID', 'Gallery Number', 'Department', 'AccessionYear', 'Object Name', 'Title', 'Culture', 'Period', 'Dynasty', 'Reign', 'Portfolio', 'Constituent ID', 'Artist Role', 'Artist Prefix', 'Artist Display Name', 'Artist Display Bio', 'Artist Suffix', 'Artist Alpha Sort', 'Artist Nationality', 'Artist Begin Date', 'Artist End Date', 'Artist Gender', 'Artist ULAN URL', 'Artist Wikidata URL', 'Object Date', 'Object Begin Date', 'Object End Date', 'Medium', 'Dimensions', 'Credit Line', 'Geography Type', 'City', 'State', 'County', 'Country', 'Region', 'Subregion', 'Locale', 'Locus', 'Excavation', 'River', 'Classification', 'Rights and Reproduction', 'Link Resource', 'Object Wikidata URL', 'Metadata Date', 'Repository', 'Tags', 'Tags AAT URL', 'Tags Wikidata URL']
+
+=== MISSING (empty or whitespace-only), % ===
+Object Number               0.00
+Is Highlight                0.00
+Is Timeline Work            0.00
+Is Public Domain            0.00
+Object ID                   0.00
+Gallery Number             91.06
+Department                  0.00
+AccessionYear               0.82
+Object Name                 0.52
+Title                       5.51
+Culture                    58.29
+Period                     81.82
+Dynasty                    95.37
+Reign                      97.73
+Portfolio                  93.36
+Constituent ID             39.65
+Artist Role                39.65
+Artist Prefix              71.56
+Artist Display Name        39.65
+Artist Display Bio         47.89
+Artist Suffix              78.31
+Artist Alpha Sort          39.68
+Artist Nationality         45.41
+Artist Begin Date          47.10
+Artist End Date            47.14
+Artist Gender              77.45
+Artist ULAN URL            52.55
+Artist Wikidata URL        53.10
+Object Date                 2.52
+Object Begin Date           0.00
+Object End Date             0.00
+Medium                      1.44
+Dimensions                 14.32
+Credit Line                 0.17
+Geography Type             88.02
+City                       93.38
+State                      99.47
+County                     98.36
+Country                    84.82
+Region                     93.73
+Subregion                  95.56
+Locale                     96.85
+Locus                      98.51
+Excavation                 96.67
+River                      99.59
+Classification             15.90
+Rights and Reproduction    94.94
+Link Resource               0.00
+Object Wikidata URL        85.85
+Metadata Date               0.00
+Repository                  0.00
+Tags                       62.44
+Tags AAT URL               62.52
+Tags Wikidata URL          62.46
+constant non-blank columns: {'Repository': 'Metropolitan Museum of Art, New York, NY'}
+
+=== WHITESPACE ===
+whitespace-only: cells=499,807 rows=199,392 (39.58%) cols=13
+   {'Artist Suffix': 194717, 'Artist Prefix': 160722, 'Artist Display Bio': 39410, 'Artist End Date': 37718, 'Artist Begin Date': 37533, 'Artist Nationality': 29039, 'Tags AAT URL': 391, 'Artist Alpha Sort': 152, 'Tags Wikidata URL': 91, 'Dimensions': 16, 'Portfolio': 10, 'Medium': 7}
+   ex Artist Suffix ["' '"]
+   ex Artist Prefix ["' '"]
+   ex Artist Display Bio ["' '"]
+padded: cells=795,258 rows=275,310 (54.66%) cols=28
+   {'Artist Begin Date': 265101, 'Artist End Date': 264979, 'Artist Suffix': 104448, 'Artist Prefix': 93861, 'Artist Display Bio': 27895, 'Artist Nationality': 18693, 'Dimensions': 4121, 'Medium': 3695, 'Credit Line': 2679, 'Artist Alpha Sort': 2383, 'Tags AAT URL': 2042, 'Object Name': 1405}
+   ex Artist Begin Date ["'1794      '", "'1785      '", "'1867      '"]
+   ex Artist End Date ["'1869      '", "'1844      '", "'1917      '"]
+   ex Artist Suffix ["' | '", "' | | '", "'or| '"]
+embedded CR/LF: cells=104,056 rows=101,731 (20.20%) cols=9
+   {'Dimensions': 96655, 'Medium': 3763, 'Credit Line': 1980, 'Object Name': 1003, 'Portfolio': 542, 'Rights and Reproduction': 78, 'Period': 13, 'Culture': 12, 'Object Date': 10}
+   ex Dimensions ["'Overall: 19 7/16 x 13 x 9 1/4 in. (49.4 x 33 x 23.5 cm); 352 oz. 18 dw'", "'Height: 2 1/8 in. (5.4 cm)\\r\\nDiameter: 4 7/8 in. (12.4 cm)'", "'Backplate: 4 7/8 x 4 1/4 in. (12.4 x 10.8 cm)\\r\\nRing pull: Diam. 3 1/4 '"]
+   ex Medium ["'Earthenware; Redware with slip decoration\\r\\n'", "'Mahogany, mahogany veneer, gilded brass with\\r\\nwhite pine, mahogany'", "'Mahogany, mahogany veneer, gilded brass\\r\\nwith yellow poplar'"]
+   ex Credit Line ["'Purchase, Emily Crane Chadbourne Bequest,\\r\\nGifts of Mrs. J. Amory Hask'", "'Purchase, Friends of the American Wing and\\r\\nRogers Funds; Virginia Gro'", "'Purchase, Fletcher and Rogers Funds, Mrs. Russell\\r\\nSage Gift, and Sylm'"]
+double space: cells=636,345 rows=313,553 (62.25%) cols=27
+   {'Artist Begin Date': 302970, 'Artist End Date': 302965, 'Dimensions': 18402, 'Title': 5424, 'Credit Line': 1713, 'Medium': 1543, 'Artist Display Bio': 1095, 'Artist Display Name': 563, 'Object Date': 470, 'Artist Alpha Sort': 341, 'Object Name': 314, 'Portfolio': 242}
+   ex Artist Begin Date ["'1794      '", "'1785      '", "'1867      '"]
+   ex Artist End Date ["'1869      '", "'1844      '", "'1917      '"]
+   ex Dimensions ["'Overall: H. 3 5/16 in. (8.4 cm); 3 oz. 6 dwt. (102.4  g)\\r\\nLip: Diam. 2'", "'With stand: H. 4 7/8 in. (12.4 cm); Diam. 5 5/8  in. (14.3 cm)'", "'Overall: 3 11/16 x 3 7/8 in. (9.4 x 9.8 cm);  2 oz. 16 dwt. (87.3 g)'"]
+
+=== PIPES ===
+Tags                   120333
+Tags Wikidata URL      120333
+Tags AAT URL           120333
+Artist Display Name    104648
+Artist Prefix          104648
+Artist Role            104648
+Artist End Date        104648
+Artist Gender          104648
+Artist Nationality     104648
+Artist Begin Date      104648
+Artist ULAN URL        104648
+Artist Display Bio     104648
+Artist Alpha Sort      104648
+Artist Suffix          104648
+Artist Wikidata URL    104648
+Classification          69580
+Title                    9577
+Geography Type           2614
+State                    1845
+Country                  1283
+City                      792
+Subregion                 151
+County                     67
+Region                     43
+Excavation                 16
+Locale                     15
+Locus                       9
+Portfolio                   7
+Dimensions                  1
+River                       1
+multi-artist rows: 104,648 (20.78%) max artists: 152
+rows where >=1 non-blank artist column's pipe count != Display Name: 104,648 (100.00%) of multi
+Constituent ID         104648
+Artist Role                 0
+Artist Prefix               0
+Artist Display Name         0
+Artist Display Bio          0
+Artist Suffix               0
+Artist Alpha Sort           0
+Artist Nationality          0
+Artist Begin Date           0
+Artist End Date             0
+Artist Gender               0
+Artist ULAN URL             0
+Artist Wikidata URL         0
+same, ignoring Constituent ID (uses ',' or other): 0 (0.00%)
+blank pipe segments ex: ["'|'", "'|Female'", "'||'"]
+Tags vs AAT URL count mismatch: 0 of 189206
+
+=== SENTINELS ===
+Artist Begin Date tokens 442207 | raw padded tokens 439608
+  9999: 0 rows 0 | 0: 14 | blank: 46353
+  format: {'9999': 392150, '': 46353, '9999-99-99': 2599, '-9999': 1089, '9': 14, '9999-99': 2}
+  >2026 & !=9999: 0 []
+Artist End Date tokens 442022 | raw padded tokens 439781
+  9999: 23722 rows 21377 | 0: 14 | blank: 47800
+  format: {'9999': 391678, '': 47800, '9999-99-99': 2241, '-9999': 285, '9': 14, '9999-99': 4}
+  >2026 & !=9999: 1768 ['2063', '2050', '2060']
+Object Begin Date: min=-700000 max=5000 non-numeric=0 ==0:1236 <0:66,430 (13.19%) >2026:2 <-10000:68
+Object End Date: min=-240000 max=9999 non-numeric=0 ==0:1143 <0:60,308 (11.97%) >2026:2 <-10000:37
+both 0: 1,106 (0.22%) | Object Date of those: {'': 922, 'ca. 1847 (impression printed 1944)': 14, 'n.d.': 13, 'ca. 1080–525 BCE': 11, 'ca. 1810 (published 1863)': 10, 'n. d.': 10}
+>2026 ex: [['502176', 'ancient?', '5000', '1'], ['502410', '', '5000', '0'], ['908184', '2017–ongoing', '2017', '9999'], ['941899', 'fall/winter 2026–27', '2026', '2027']]
+very old ex: [['552161', 'ca. 300,000–100,000 B.C.', '-300000'], ['552162', 'ca. 300,000–100,000 B.C.', '-300000'], ['552166', 'ca. 300,000–90,000 B.C.', '-300000']] 31
+
+=== GENDER ===
+cell values: {'': 390149, '|': 62613, '||': 23148, 'Female': 8916, '|||': 7007, 'Female|': 3496, '||||': 2375, '|Female': 1066} distinct 285
+blank: 390,149 (77.45%) | exactly Female: 8,916 (1.77%) | contains Female: 15,686 (3.11%)
+artist-level tokens: 479740 {'': 463374, 'Female': 16366}
+rows with artist but no gender info: 288,314 (94.84%)
+
+=== OBJECT DATE free text ===
+plain year: 127,926 (26.05%) ['1853', '1901', '1912']
+ca./circa: 116,311 (23.69%) ['ca. 1887', 'ca. 1785', 'ca. 1790']
+century: 129,331 (26.34%) ['19th century', '18th century', '19th century (?)']
+BC/BCE: 62,725 (12.77%) ['ca. 12500 BCE–ca. 4th or 3rd century BCE', 'probably ca. 10th century BCE', 'ca. 5th–2nd century BCE']
+A.D./CE: 10,038 (2.04%) ['probably 1st–2nd century CE', 'before 800 CE', 'before 600 CE']
+range dash: 128,725 (26.22%) ['1909–27', '1665–1700', '1800–1900']
+en/em dash: 178,566 (36.37%) ['1909–27', '1665–1700', '1800–1900']
+uncertain ?: 2,992 (0.61%) ['19th century (?)', '1787 (?)', '1777 (?)']
+or: 2,237 (0.46%) ['1716 or 1719 (edition)', '1783 or ca. 1810', '1808 or 1838']
+decade 1870s: 18,551 (3.78%) ['ca. 1920s', '1870s', '1890s']
+qualifier early/late/mid: 35,418 (7.21%) ['early 19th century', 'Probably late 19th century, style of 1700–1730', '18th or early 19th century']
+before/after: 4,655 (0.95%) ['after 1866', 'after 1876', 'after 1909']
+period/dynasty words: 24 (0.00%) ['Qing dynasty (1644–1911), ca. 1784–92', 'dated Mauludi era 1222/1793–94 CE', 'dated Mauludi-era 1225/1796–97 CE']
+n.d./unknown: 2,542 (0.52%) ['n.d.', 'unknown', 'undated']
+no digit at all: 2,741 (0.56%) ['n.d.', 'unknown', 'undated']
+non-null 491001 distinct 34677
+
+=== DIMENSIONS ===
+non-null: 431,565 (85.68%)
+strict regex match: 362,719 (84.05%) fail: 68,846 (15.95%)
+lenient regex match: 365,528 (84.70%) fail: 66,037 (15.30%)
+FINAL regex (no paren requirement) match: 417,857 (96.82%) fail: 13,708 (3.18%)
+  final fails ex: ["'Dimensions unavailable'", "'13 ft. 9 in. x 24 ft. 2 1/2 in. x 50 ft. 9 1/2 in.'", "'Various dimensions'", "'Dimensions unrecorded'", "'103 in (h) x 60 in (w) x 12.5 in (d)'", "'Dimensions not available'"]
+  fail~mm: 1,928 ["'14.25.1542a (shirt): H. 25 3/16 in. (64 mm); W. 22 in. (56 mm); Diam. (outside) '", "'Diam. (outside) of body links 13/32 in. (9.9 mm); Diam. (inside) of body links 5'", "'Diam. (outside) of body links 3/8 in. (9.0 mm); Diam. (inside) of body links 7/3'"]
+  fail~cm w/o parentheses match: 52,373 ["'9 1/16 in. Diam. (23.0 cm Diam.)'", "'18 1/2 × 12 1/2 × 5 3/4 in., 204 lb. (47 × 31.8 × 14.6 cm, 92.5 kg)'", "'15 1/2 × 8 1/2 × 2 1/2 in., 16 lb. (39.4 × 21.6 × 6.4 cm, 7.3 kg)'"]
+  fail~weight only (g/kg/oz): 3,905 ["'18 1/2 × 12 1/2 × 5 3/4 in., 204 lb. (47 × 31.8 × 14.6 cm, 92.5 kg)'", "'15 1/2 × 8 1/2 × 2 1/2 in., 16 lb. (39.4 × 21.6 × 6.4 cm, 7.3 kg)'", "'14 × 6 1/4 × 3 1/2 in., 33 lb. (35.6 × 15.9 × 8.9 cm, 15 kg)'"]
+  fail~unavailable: 624 ["'Dimensions unavailable'", "'Various dimensions'", "'Dimensions not available'"]
+  fail~no digits: 1,365 ["'Dimensions unavailable'", "'Various dimensions'", "'Dimensions unrecorded'"]
+  fail~inches only: 52,510 ["'13 ft. 9 in. x 24 ft. 2 1/2 in. x 50 ft. 9 1/2 in.'", "'9 1/16 in. Diam. (23.0 cm Diam.)'", "'18 1/2 × 12 1/2 × 5 3/4 in., 204 lb. (47 × 31.8 × 14.6 cm, 92.5 kg)'"]
+multiple cm groups: 110,433 (25.59%) ["'Overall: 19 7/16 x 13 x 9 1/4 in. (49.4 x 33 x 23.5 cm); 352 oz. 18 dwt. (10977 g)\\r\\nBody: '", "'H. 6 9/16 in. (16.7 cm); Diam. 3 in. (7.6 cm)'"]
+Sheet:: 154,306 (35.75%) ["'Cover: 12 11/16 x 7 3/4 in. (32.2 x 19.7 cm)\\r\\nSheets: 12 11/16 x 7 3/4 in. (32.2 x 19.7 cm'", "'Cover: 6 5/8 x 8 1/4 in. (16.8 x 21 cm)\\r\\nSheets: 6 5/8 x 8 1/4 in. (16.8 x 21 cm)'"]
+Frame: 3,412 (0.79%) ["'Without frame: Diam. 3 3/8 in. (8.6 cm)'", "'Frame: 46 x 23 13/16 in. (116.8 x 60.5 cm)\\r\\nGlass: 23 3/8 x 15 1/4 in. (59.4 x 38.7 cm)'"]
+Diam: 30,228 (7.00%) ["'Diam. 11/16 in. (1.7 cm)'", "'Diam. 1/2 in. (1.3 cm)'"]
+Image/Plate: 62,717 (14.53%) ["'Backplate: 4 7/8 x 4 1/4 in. (12.4 x 10.8 cm)\\r\\nRing pull: Diam. 3 1/4 in. (8.3 cm)'", "'Backplate: Diam. 2 3/4 in. (7 cm)\\r\\nRing pull: Diam. 2 1/4 in. (5.7 cm)'"]
+Mount: 8,417 (1.95%) ["'3 9/16 x 5 13/16 in. (9 x 14.8 cm)\\r\\nOther (mat/mount size): 19 1/4 x 14 1/4 in. (48.9 x 36'", "'Portrait: 2 15/16 x 2 3/8 in. (7.5 x 6.1 cm)\\r\\nMount (excluding hanging loop): 3 1/4 x 2 11'"]
+unicode ×: 173,617 (40.23%) ["'24 1/2 in. × 13 in. × 20 3/8 in. (62.2 × 33 × 51.8 cm)'", "'39 7/8 × 9 7/8 × 2 in. (101.3 × 25.1 × 5.1 cm)'"]
+ascii x: 154,383 (35.77%) ["'2 3/4 x 3 1/2 x 2 3/4 in. (7 x 8.9 x 7 cm)'", "'24 3/8 x 14 5/8 x 5 1/8 in. (61.9 x 37.1 x 13 cm)'"]
+fraction: 394,579 (91.43%) ["'Diam. 11/16 in. (1.7 cm)'", "'Diam. 1/2 in. (1.3 cm)'"]
+multi-line: 94,012 (21.78%) ["'Overall: 19 7/16 x 13 x 9 1/4 in. (49.4 x 33 x 23.5 cm); 352 oz. 18 dwt. (10977 g)\\r\\nBody: '", "'Height: 2 1/8 in. (5.4 cm)\\r\\nDiameter: 4 7/8 in. (12.4 cm)'"]
+
+=== CROSS-COLUMN ===
+AccessionYear blank: 4,145 (0.82%) formats: {'9999': 499454, '': 4145, '9999-99-99': 114}
+AccessionYear min/max: 1870.0 2056.0 | <1870: 0 []
+comparable: 456309 mismatch: 39,950 (8.76%) |diff|==1: 20167 >1: 19783 >10: 12382
+  ex [['210', '2025', 'The Florence I. Balasny-Barnes Collection, Gift of Florence I. Balasny-Barnes, 2008'], ['1085', '1969', 'Gift of Charles Tisch, 1889'], ['1625', '1958', 'Purchase, Mrs. Russell Sage Gift, 1909']]
+Begin > End: 142 [['502176', 'ancient?', '5000', '1'], ['502410', '', '5000', '0'], ['544083', '664–380 BCE', '-664', '-712']]
+Object Begin > AccessionYear: 259 [['14567', '1906', '1909', '1909'], ['17448', '1880', '1902–18', '1902'], ['35902', '1911', 'dated 1913', '1913']]
+span >500y: 9768 >2000y: 2109
+first artist born after object end: 1176 [['555', 'United States Pottery Company', '1852      ', '1849'], ['1528', 'Joseph Meeks & Sons', '1829      ', '1825'], ['1789', 'Slover and Taylor', '1799      ', '1795']]
+Public Domain=True but Rights text present: 2
+
+=== DUPLICATES ===
+exact full-row: 0 | dup Object ID: 0 | Object ID non-int: 0
+dup Object Number rows: 6196 distinct numbers: 3096 ['34.90.1', '34.90.2', '36.31.1'] | case/space-insensitive: 6198
+rows identical on all descriptive cols (ids excluded): 58,756 (11.66%) extra copies: 45320
+
+=== DEPARTMENT SPARSITY (% blank) ===
+Department
+Drawings and Prints                          185786
+European Sculpture and Decorative Arts        43978
+Photographs                                   39620
+Asian Art                                     37342
+Greek and Roman Art                           33629
+Costume Institute                             31922
+Egyptian Art                                  28159
+The American Wing                             19141
+Islamic Art                                   15756
+Modern and Contemporary Art                   15169
+Arms and Armor                                13781
+Arts of Africa, Oceania, and the Americas     12253
+Medieval Art                                   7129
+Ancient West Asian Art                         6332
+Musical Instruments                            5270
+European Paintings                             2650
+Robert Lehman Collection                       2586
+The Cloisters                                  2349
+The Libraries                                   861
+columns >=90% blank in some dept and <=50% in another: 31
+  Gallery Number: Drawings and Prints 100.0% vs Egyptian Art 26.7%
+  AccessionYear: The Libraries 97.3% vs European Paintings 0.0%
+  Object Name: The Libraries 100.0% vs Arms and Armor 0.0%
+  Culture: Drawings and Prints 100.0% vs Arms and Armor 0.0%
+  Period: Arms and Armor 100.0% vs Egyptian Art 0.0%
+  Dynasty: Ancient West Asian Art 100.0% vs Egyptian Art 17.1%
+  Constituent ID: Ancient West Asian Art 98.6% vs European Paintings 0.1%
+  Artist Role: Ancient West Asian Art 98.6% vs European Paintings 0.1%
+  Artist Prefix: Ancient West Asian Art 100.0% vs Drawings and Prints 40.8%
+  Artist Display Name: Ancient West Asian Art 98.6% vs European Paintings 0.1%
+  Artist Display Bio: Greek and Roman Art 99.8% vs European Paintings 0.7%
+  Artist Alpha Sort: Ancient West Asian Art 98.6% vs European Paintings 0.2%
+  Artist Nationality: Greek and Roman Art 99.8% vs European Paintings 0.3%
+  Artist Begin Date: Greek and Roman Art 99.8% vs Modern and Contemporary Art 3.5%
+  Artist End Date: Greek and Roman Art 99.8% vs Modern and Contemporary Art 3.4%
+  Artist ULAN URL: Ancient West Asian Art 99.9% vs European Paintings 7.7%
+  Artist Wikidata URL: Ancient West Asian Art 99.9% vs European Paintings 7.7%
+  Medium: The Libraries 90.6% vs Ancient West Asian Art 0.0%
+  Dimensions: Costume Institute 100.0% vs Robert Lehman Collection 0.0%
+  Geography Type: Arms and Armor 100.0% vs Egyptian Art 0.0%
+  City: Ancient West Asian Art 100.0% vs The Libraries 25.1%
+  Country: Arms and Armor 100.0% vs Egyptian Art 0.1%
+  Region: Arms and Armor 100.0% vs Ancient West Asian Art 3.4%
+  Subregion: Arms and Armor 100.0% vs Egyptian Art 32.4%
+  Locale: Ancient West Asian Art 100.0% vs Egyptian Art 43.6%
+  Excavation: Ancient West Asian Art 100.0% vs Egyptian Art 40.5%
+  Classification: Costume Institute 100.0% vs Ancient West Asian Art 0.0%
+  Object Wikidata URL: Drawings and Prints 98.2% vs European Paintings 0.9%
+  Tags: The Libraries 100.0% vs European Paintings 1.0%
+  Tags AAT URL: The Libraries 100.0% vs European Paintings 1.0%
+  Tags Wikidata URL: The Libraries 100.0% vs European Paintings 1.0%
+
+=== NAIVE-CLEANING BLAST RADIUS ===
+rows surviving dropna(): 0 | columns surviving dropna(axis=1): 11
+mean Begin Date incl/excl zeros: 1304.7 1307.9 | median 1800.0
+
+=== OTHER / NEW ===
+Department: distinct=19 casefold_distinct=19 with'?'=0 hedged=0
+Culture: distinct=7639 casefold_distinct=7566 with'?'=1903 hedged=6227
+Country: distinct=986 casefold_distinct=970 with'?'=353 hedged=868
+Classification: distinct=1350 casefold_distinct=1350 with'?'=0 hedged=0
+Object Name: distinct=28825 casefold_distinct=27895 with'?'=1584 hedged=62
+Medium: distinct=67473 casefold_distinct=66229 with'?'=2049 hedged=609
+Period: distinct=1933 casefold_distinct=1876 with'?'=443 hedged=249
+Geography Type: distinct=110 casefold_distinct=110 with'?'=0 hedged=3100
+Culture hedged ex: ['Dutch, probably', 'British, probably', 'British, possibly']
+Country ex: ['United States|England', 'United States|United States', 'United States|France']
+HTML tags/entities: {'Object Name': 710, 'Object Date': 2, 'Medium': 60, 'Dimensions': 6}
+Is Highlight: {'False': 501633, 'True': 2080} | Public Domain: {'True': 260586, 'False': 243127}
+
+=== PARQUET BENCHMARK (median of 3, warm cache) ===
+write 1.0s
+CSV 341.3 MB | Parquet 50.4 MB | ratio 6.8x
+read_csv full: 5.752s shape=(503713, 54)
+read_csv usecols=4 + filter: 1.919s shape=(28159, 4)
+read_parquet full: 0.064s shape=(503713, 54)
+read_parquet 4 cols: 0.009s shape=(503713, 4)
+read_parquet 4 cols + 1 dept: 0.008s shape=(28159, 4)
+Egyptian Art rows 28159
+
+=== STORY: hexbin ===
+usable: 498,279 (98.92%) | begin quantiles {0.0: -700000.0, 0.01: -2400.0, 0.1: -510.0, 0.5: 1800.0, 0.9: 1941.0, 1.0: 2026.0}
+
+=== STORY: ridgeline log area ===
+rows with 2D area: 308,873 (61.32%)
+                                              count   25%   50%   75%
+Department                                                           
+Ancient West Asian Art                       3911.0  0.69  1.33  1.87
+Arms and Armor                                406.0  2.00  2.66  3.38
+Arts of Africa, Oceania, and the Americas    8300.0  2.01  2.56  3.26
+Asian Art                                   18814.0  2.40  2.88  3.39
+Drawings and Prints                        177214.0  1.92  2.56  2.93
+Egyptian Art                                  610.0  1.50  1.95  2.31
+European Paintings                           2373.0  3.15  3.56  3.92
+European Sculpture and Decorative Arts      27122.0  2.12  2.66  3.30
+Greek and Roman Art                          7315.0  0.29  1.22  1.92
+Islamic Art                                   119.0  1.47  2.23  2.93
+Medieval Art                                 6276.0  1.29  1.88  2.51
+Modern and Contemporary Art                 14578.0  2.66  3.14  3.64
+Musical Instruments                          1179.0  2.06  2.63  3.19
+Photographs                                 25106.0  2.10  2.56  2.83
+Robert Lehman Collection                     1647.0  2.67  3.03  3.49
+The American Wing                           12031.0  2.36  2.87  3.59
+The Cloisters                                1773.0  2.42  3.01  3.41
+The Libraries                                  99.0  2.20  2.51  2.89
+
+=== STORY: streamgraph culture x acquisition decade ===
+usable: 208,851 (41.46%) distinct cultures 7583 | top8 share 54.1% {'American': 28825, 'French': 18442, 'Greek, Attic': 17273, 'Japan': 17066, 'China': 13238, 'Italian': 6537, 'Japanese': 6068, 'British': 5621}
+0     American  British  China  French  German  Greek  Italian  Japan  Other
+0                                                                           
+1870        37       59    562      17       3    473      129     87   4540
+1880       223      336     60     488     596     94      570    272   3771
+1890       274      168    185     311     130    266      153   3283   2482
+1900       420      620    888    2632    1683    696     1366    529   4984
+1910      1037     1543   1581    1704     968    735      979   2821   7208
+1920       768      702   2462    1821    1041    804     1444   3212   5472
+1930      1959      981   1218    3156     352    224     1295   1402   8406
+1940      4225      771   1102    1612     522    452      694    570   4459
+1950      2660      621    581    1648     595    335      491    629   3041
+1960      2166     1652    743    1090     422    169      509    279   3623
+1970      3548      730    467    2348     573    272     1051    966   6756
+1980      2552      615   1426    1372     241    207      395    343   5234
+1990      2335      419    486    1077     137    120      411     98   4440
+2000      6206      873    899    2860     231     50     1128    688   4476
+2010      1854      710    619     687     124  15906      205   1401   2331
+2020       998      429    405     539     113     66      190    540   1361
+
+=== ALERTING: acquisitions per department-year ===
+dept-year cells: 3553 | spikes (>5x trailing-10y median and >=500): 72
+{(1963, 'Drawings and Prints'): 40162, (2011, 'Greek and Roman Art'): 16304, (1994, 'Photographs'): 8299, (2009, 'Costume Institute'): 7871, (1917, 'Drawings and Prints'): 5535, (2005, 'Photographs'): 4837, (1936, 'Arms and Armor'): 3495, (1889, 'Musical Instruments'): 3132}
+last 8 years totals: {2049: 1, 2050: 1, 2051: 1, 2052: 1, 2053: 1, 2054: 1, 2055: 1, 2056: 194}
+Metadata Date non-blank: 503713
+
+=== FOLLOWUP: impossible years ===
+AccessionYear >2026: 223 [['912513', '2024.626.6', '2027', 'Gift of the Pilara Family Foundation, 2024'], ['912514', '2024.626.7', '2028', 'Gift of the Pilara Family Foundation, 2024'], ['912515', '2024.626.8a–c', '2029', 'Gift of the Pilara Family Foundation, 2024'], ['912516', '2024.626.9', '2030', 'Gift of the Pilara Family Foundation, 2024']]
+Object End ==9999: 1 | Begin/End >2026: 4
+future artist end years: {2050.0: 1236, 2099.0: 132, 2060.0: 72, 2112.0: 68, 2999.0: 65, 2900.0: 38, 2100.0: 36, 2040.0: 27} | rows: 1655
+  ex [['William Adams & Sons', 'British, active ca. 1819–present', '1814', '2063'], ['William Adams & Sons', 'British, active ca. 1819–present', '1814', '2063'], ['William Adams & Sons', 'British, active ca. 1819–present', '1814', '2063'], ['William Adams & Sons', 'British, active ca. 1819–present', '1814', '2063']]
+
+=== FOLLOWUP: Constituent ID delimiter ===
+contains ',': 0 | comma count == name pipe count: 0 (0.00%) ['108316253', '16254216254', '110321528']
+
+=== FOLLOWUP: BCE sign consistency ===
+BCE-only text (no CE) but Begin >0: 11 [['61035', '3rd century BCE or 14th–17th century?', '1368', '1644'], ['191486', 'ring: mid-16th century; cameo: early Hellenistic 4th century BCE', '1530', '1565'], ['465321', 'ca. 600 BCE', '600', '600']]
+
+=== FOLLOWUP: accession mismatch tiebreak by Object Number prefix ===
+mismatches with year-like Object Number: 39834 | ObjNo agrees AccessionYear: 38,550 (96.78%) | agrees Credit Line: 1,186 (2.98%)
+
+=== FOLLOWUP: duplicate Object Number ===
+groups 3096 | differ in Department 3015 Title 3082 Object Name 3033
+largest groups: {'62.635': 4, '25.2.13': 3, '32.64.11': 3}
+[['70', '34.90.1', 'The American Wing', 'Andiron'], ['71', '34.90.2', 'The American Wing', 'Andiron'], ['72', '36.31.1', 'The American Wing', 'Andiron'], ['73', '36.31.2', 'The American Wing', 'Andiron']]
+
+=== FOLLOWUP: HTML, Metadata Date, mm vs cm ===
+HTML tags: {'<i>': 713, '</i>': 713}
+  ex ['Blade and mounting for a short sword (<i>Wakizashi</i>)', 'Blade and mounting for a dagger (<i>Tantō</i>)']
+Metadata Date values: {'3/6/2025 4:54:30 AM': 122372, '11/21/2025 10:05:27 AM': 25844, '1/31/2025 4:54:36 AM': 25015} distinct 2539
+fixed-width 10-char artist date segments: 406,448 (80.69%)
+
+=== FOLLOWUP: first vs largest cm group ===
+rows with 2D area: 308874 | largest group >1.5x first: 28,864 (9.34%)
+  ex ["'Door: 96 x 47 in. (243.8 x 119.4 cm)\\r\\nPortal: 146 x 84 in. (370.8 x 213.4 cm)'", "'Escutcheon: 4 1/4 x 4 1/2 in. (10.8 x 11.4 cm)\\r\\nGrasp: 7 1/2 x 4 1/4 in. (19.1 x 10.8 cm)'"]
+
+=== FOLLOWUP: Constituent ID concatenation, AccessionYear drag-fill ===
+2-artist rows with both IDs known from solo rows: 22021 | Constituent ID == id1+id2 glued: 0 (0.00%)
+  ex [['Louis C. Tiffany|Tiffany Glass and Decorating Company', '16254216254', '16254', '16254'], ['Louis C. Tiffany|Tiffany Glass and Decorating Company', '16254216254', '16254', '16254'], ['Louis C. Tiffany|Tiffany Glass and Decorating Company', '16254216254', '16254', '16254']]
+2024.626.* rows: 252 AccessionYear range: 2024.0 2056.0 | other >2026 outside it: 0
+
+=== STORY: ridgeline, label-aware area extraction ===
+rows with area: 357,499 (70.97%)
+                                              sum  mean
+Department                                             
+Costume Institute                               0   0.0
+The Libraries                                 100  11.6
+Greek and Roman Art                          8199  24.4
+Egyptian Art                                11036  39.2
+Musical Instruments                          2307  43.8
+European Sculpture and Decorative Arts      27609  62.8
+Photographs                                 25111  63.4
+Ancient West Asian Art                       4311  68.1
+Arts of Africa, Oceania, and the Americas    8369  68.3
+Robert Lehman Collection                     1782  68.9
+Islamic Art                                 11037  70.0
+Arms and Armor                               9682  70.3
+The American Wing                           13555  70.8
+The Cloisters                                1791  76.2
+Asian Art                                   31712  84.9
+Medieval Art                                 6308  88.5
+European Paintings                           2373  89.5
+Drawings and Prints                        177627  95.6
+Modern and Contemporary Art                 14590  96.2
