@@ -58,9 +58,42 @@ def test_bce_sign_suspect_flags_positive_begin_for_bce_only_text():
     assert got.tolist() == [True, False, False]
 
 
+def test_mm_typo_fixed_per_measurement_and_true_mm_untouched():
+    out = T.fix_mm_typo(S("H. 25 3/16 in. (64 mm); Diam. 13/32 in. (9.9 mm)", "11/16 in. (17 mm)"))
+    assert list(out) == ["H. 25 3/16 in. (64 cm); Diam. 13/32 in. (9.9 mm)", "11/16 in. (17 mm)"]
+
+
+def test_mm_converted_to_cm_including_pairs():
+    assert list(T.mm_to_cm(S("(22 × 189 mm)", "(9.9 mm)", "(5 cm)"))) == ["(2.2 × 18.9 cm)", "(0.99 cm)", "(5 cm)"]
+
+
+def dims(*values):
+    return T.parse_dimensions(pd.Series(list(values), index=pd.Index(range(1, len(values) + 1), name="object_id"), dtype="str"))
+
+
+def test_dimensions_labelled_pair_and_axis_lines():
+    parts = dims("H. 11 × W. 3.8 × D. 2.7 cm (4 5/16 × 1 1/2 × 1 1/16 in.)",
+                 "Height: 2 1/8 in. (5.4 cm) ¦ Diameter: 4 7/8 in. (12.4 cm)")
+    p = T.primary_dimensions(parts)
+    assert (p.loc[1, "height_cm"], p.loc[1, "width_cm"], p.loc[1, "depth_cm"]) == (11.0, 3.8, 2.7)
+    assert (p.loc[2, "height_cm"], p.loc[2, "diameter_cm"]) == (5.4, 12.4)
+
+
+def test_dimensions_prefers_sheet_over_mount_and_overall_over_part():
+    parts = dims("Mount: 20 x 30 in. (50 x 76 cm) ¦ Sheet: 4 x 6 in. (10 x 15 cm)",
+                 "Lid: 2 x 2 in. (5 x 5 cm) ¦ Overall: 4 x 4 in. (10 x 10 cm)",
+                 "Dimensions unavailable")
+    p = T.primary_dimensions(parts)
+    assert p.loc[1, "area_cm2"] == 150 and p.loc[2, "area_cm2"] == 100 and 3 not in p.index
+
+
 def test_date_precision_categories():
     got = T.date_precision(S("1853", "ca. 1887", "19th century", "1909–27", "n.d.", "1787 (?)", ""))
     assert got.tolist()[:6] == ["exact_year", "circa", "century", "range", "unknown", "uncertain"]
     assert pd.isna(got.iloc[6])
 
 
+def test_height_with_diameter_gives_height_by_diameter_area():
+    p = T.primary_dimensions(dims("H. 10 in. (20 cm); Diam. 2 in. (5 cm)", "Diam. 1 in. (2 cm)"))
+    assert p.loc[1, "area_cm2"] == 100 and p.loc[1, "area_method"] == "height_x_diameter"
+    assert p.loc[2, "area_method"] == "circle"

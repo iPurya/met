@@ -80,6 +80,82 @@ def bce_sign_suspect(text: pd.Series, begin: pd.Series) -> pd.Series:
     return bce_only & begin.gt(0).fillna(False).astype(bool)
 
 
+def _typo_cm(m: re.Match) -> str:
+    whole, num, den, mm = m.groups()
+    inches = float(whole or 0) + (float(num) / float(den) if num and float(den) else 0)
+    if inches and abs(float(mm) / inches - 2.54) < 0.13:  # value is really centimetres
+        return m.group(0)[:-3] + "cm)"
+    return m.group(0)
+
+
+def fix_mm_typo(s: pd.Series) -> pd.Series:
+    pat = r"(?:(\d+) )?(?:(\d+)/(\d+) )?in\. ?\((\d+(?:\.\d+)?) ?mm\)"
+    hit = s.str.contains("mm)", regex=False)
+    out = s.copy()
+    out[hit] = s[hit].str.replace(pat, _typo_cm, regex=True)
+    return out
+
+
+def _tenth(m: re.Match) -> str:
+    numbers = re.sub(NUM, lambda n: f"{float(n.group(0)) / 10:g}", m.group(1))
+    return f"{numbers}{m.group(2)}cm"
+
+
+def mm_to_cm(s: pd.Series) -> pd.Series:
+    hit = s.str.contains("mm", regex=False)
+    out = s.copy()
+    out[hit] = s[hit].str.replace(rf"((?:\d+(?:\.\d+)?{_X})*\d+(?:\.\d+)?)(\s*)mm\b", _tenth, regex=True)
+    return out
+
+
+def parse_dimensions(s: pd.Series) -> pd.DataFrame:
+    """One row per dimension part holding any cm value. `s` must be indexed by object_id."""
+    parts = mm_to_cm(s[s.ne("")]).str.split(PART_SEP, regex=False).explode().astype("str")
+    parts = parts.rename_axis("object_id").reset_index(name="text")
+    parts["part_index"] = parts.groupby("object_id").cumcount() + 1
+    text = parts["text"]
+    for word, short in [("height", "H."), ("width", "W."), ("length", "L."), ("depth", "D."),
+                        ("diameter|diam\\.", "Diam.")]:  # axis words are not component labels
+        text = text.str.replace(rf"(?i)^\s*(?:{word})\s*:", short, regex=True)
+    label = text.str.extract(r"^\s*([^:;]{1,60}):\s")[0].str.strip().str.lower()
+
+    def axis(names: str) -> pd.Series:
+        return text.str.extract(rf"(?i)\b(?:{names})[^;]*?{NUM}\s*cm\b")[0].astype("float64")
+
+    pair = text.str.extract(PAIR_RE).astype("float64")
+    diam = axis(r"diam\.|diameter").fillna(text.str.extract(rf"(?i){NUM}\s*cm\s*diam")[0].astype("float64"))
+    out = pd.DataFrame({
+        "object_id": parts["object_id"], "part_index": parts["part_index"], "part_label": label,
+        "height_cm": pair[0].fillna(axis(r"h\.|height")).fillna(axis(r"l\.|length")),
+        "width_cm": pair[1].fillna(axis(r"w\.|width")),
+        "depth_cm": pair[2].fillna(axis(r"d\.|depth")),
+        "diameter_cm": diam,
+    })
+    return out.dropna(subset=["height_cm", "width_cm", "depth_cm", "diameter_cm"], how="all")
+
+
+def primary_dimensions(parts: pd.DataFrame) -> pd.DataFrame:
+    """Choose one component per object: overall > sheet > image/plate > other > frame/mount."""
+    cols = ["height_cm", "width_cm", "depth_cm", "diameter_cm"]
+    comp = (parts.assign(label=parts["part_label"].fillna(""))
+            .groupby(["object_id", "label"], sort=False)[cols + ["part_index"]].first().reset_index())
+    lab = comp["label"].astype("str")
+    priority = np.select(
+        [lab.str.contains(r"fram|mount|\bmat\b", regex=True),
+         lab.isin(["", "h x w"]) | lab.str.startswith("overall"),
+         lab.str.startswith("sheet"), lab.str.contains(r"^(?:image|plate)", regex=True)],
+        [4, 0, 1, 2], default=3)
+    rect = comp["height_cm"] * comp["width_cm"]
+    upright = comp["height_cm"] * comp["diameter_cm"]  # cylinders, vases: silhouette is H x Diam
+    circle = np.pi * (comp["diameter_cm"] / 2) ** 2
+    comp["area_cm2"] = rect.fillna(upright).fillna(circle).where(lambda a: a > 0)
+    comp["area_method"] = np.select([rect.gt(0), upright.gt(0), circle.gt(0)],
+                                    ["rectangle", "height_x_diameter", "circle"], default="none")
+    comp = comp.assign(no_area=comp["area_cm2"].isna(), priority=priority)
+    best = comp.sort_values(["object_id", "no_area", "priority", "part_index"]).drop_duplicates("object_id")
+    return best.set_index("object_id")[["label", *cols, "area_cm2", "area_method"]]
+
+
 def date_precision(s: pd.Series) -> pd.Series:
     has = lambda p: s.str.contains(p, regex=True).to_numpy(bool)
     out = np.select(
