@@ -114,6 +114,13 @@ def test_date_precision_categories():
     assert pd.isna(got.iloc[6])
 
 
+def test_spike_alert_needs_both_volume_and_jump_over_baseline():
+    from alerts import detect_spikes
+    years = pd.Series([y for y in range(2000, 2011) for _ in range(10)] + [2011] * 1500 + [2012] * 60, dtype="Int16")
+    got = detect_spikes(years, pd.Series(["Arms"] * len(years), dtype="str"))
+    assert got[["year", "department", "observed", "baseline"]].values.tolist() == [[2011, "Arms", 1500, 10.0]]
+
+
 def test_gender_labels_keep_one_entry_per_artist():
     long = pd.DataFrame({"object_id": [1, 1, 1, 2, 3, 3], "artist_gender": S("", "Female", "", "", "Female", "")})
     got = T.gender_labels(long)
