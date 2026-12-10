@@ -156,6 +156,37 @@ def primary_dimensions(parts: pd.DataFrame) -> pd.DataFrame:
     return best.set_index("object_id")[["label", *cols, "area_cm2", "area_method"]]
 
 
+def normalize_culture(s: pd.Series):
+    """Return (primary culture without hedge words, hedged flag)."""
+    hedge = r"(?i)\?|\b(?:probably|possibly|presumably)\b"
+    hedged = s.str.contains(hedge, regex=True)
+    clean = s.str.replace(r"(?i)\(\?\)|\?|\b(?:probably|possibly|presumably)\b", "", regex=True)
+    clean = clean.str.replace(r"^\s+", "", regex=True).str.replace(r"\s*[,|].*$", "", regex=True).str.strip()
+    clean = clean.replace(CULTURE_FORMS)
+    return clean.mask(clean.eq("")), hedged.astype(bool)
+
+
+def explode_artists(df: pd.DataFrame, cols: list) -> pd.DataFrame:
+    """Long table, one row per (object, artist position). cols[0] is the display name."""
+    sub = df[df[cols[0]].ne("")]
+    pipes = pd.DataFrame({c: sub[c].str.count(r"\|") for c in cols})
+    bad = pipes.ne(pipes[cols[0]], axis=0).any(axis=1)
+    if bad.any():
+        raise ValueError(f"{int(bad.sum())} rows have misaligned artist pipes, e.g. object_id "
+                         f"{sub.loc[bad, 'object_id'].head(3).tolist()}")
+    lists = {c: sub[c].str.split("|", regex=False) for c in cols}
+    long = pd.DataFrame({"object_id": sub["object_id"], **lists}).explode(cols, ignore_index=True)
+    long = long.astype({c: "str" for c in cols})
+    long.insert(1, "position", long.groupby("object_id").cumcount() + 1)
+    return long
+
+
+def gender_labels(long: pd.DataFrame) -> pd.Series:
+    """'Female' / 'Not recorded' per artist, re-joined with pipes in position order (indexed by object_id)."""
+    label = long["artist_gender"].where(long["artist_gender"].eq("Female"), "Not recorded")
+    return label.groupby(long["object_id"], sort=False).agg("|".join)
+
+
 def date_precision(s: pd.Series) -> pd.Series:
     has = lambda p: s.str.contains(p, regex=True).to_numpy(bool)
     out = np.select(

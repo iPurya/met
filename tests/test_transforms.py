@@ -87,10 +87,37 @@ def test_dimensions_prefers_sheet_over_mount_and_overall_over_part():
     assert p.loc[1, "area_cm2"] == 150 and p.loc[2, "area_cm2"] == 100 and 3 not in p.index
 
 
+def test_culture_hedges_stripped_and_country_form_unified():
+    clean, hedged = T.normalize_culture(S("Japan", "probably French", "British, possibly", "Greek, Attic", "Chinese (?)", ""))
+    assert clean.tolist()[:5] == ["Japanese", "French", "British", "Greek", "Chinese"]
+    assert hedged.tolist() == [False, True, True, False, True, False]
+    assert pd.isna(clean.iloc[5])
+
+
+def test_artist_explode_keeps_positions_aligned():
+    df = pd.DataFrame({"object_id": [1, 2, 3], "artist_display_name": S("A|B", "C", ""),
+                       "artist_gender": S("|Female", "", ""), "artist_role": S("Maker|Designer", "Maker", "")})
+    long = T.explode_artists(df, ["artist_display_name", "artist_gender", "artist_role"])
+    assert long[["object_id", "position", "artist_display_name", "artist_gender"]].values.tolist() == [
+        [1, 1, "A", ""], [1, 2, "B", "Female"], [2, 1, "C", ""]]
+
+
+def test_artist_explode_rejects_misaligned_pipes():
+    df = pd.DataFrame({"object_id": [1], "artist_display_name": S("A|B"), "artist_role": S("Maker")})
+    with pytest.raises(ValueError):
+        T.explode_artists(df, ["artist_display_name", "artist_role"])
+
+
 def test_date_precision_categories():
     got = T.date_precision(S("1853", "ca. 1887", "19th century", "1909–27", "n.d.", "1787 (?)", ""))
     assert got.tolist()[:6] == ["exact_year", "circa", "century", "range", "unknown", "uncertain"]
     assert pd.isna(got.iloc[6])
+
+
+def test_gender_labels_keep_one_entry_per_artist():
+    long = pd.DataFrame({"object_id": [1, 1, 1, 2, 3, 3], "artist_gender": S("", "Female", "", "", "Female", "")})
+    got = T.gender_labels(long)
+    assert got.to_dict() == {1: "Not recorded|Female|Not recorded", 2: "Not recorded", 3: "Female|Not recorded"}
 
 
 def test_height_with_diameter_gives_height_by_diameter_area():
