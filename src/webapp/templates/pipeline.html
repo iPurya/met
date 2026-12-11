@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Pipeline walkthrough | The Met, cleaned{% endblock %}
+{% block content %}
+<h1 class="headline">From a 341 MB catalogue export to a museum you can query</h1>
+<p class="lede">Each stage below is live: the step log and benchmark are the files the pipeline wrote, and the
+  database panel reads <code>met_museum.db</code> as you open the page.</p>
+
+<div class="flow" id="flow"></div>
+
+<section class="section">
+  <h2 class="h2">The cleaning steps, in order</h2>
+  <p class="muted">Pick a step to see the problem, the judgment call, and three real records before and after.</p>
+  <label class="field mt-3 max-w-md">Filter steps
+    <input class="input" id="step-filter" type="search" placeholder="Try: artist, year, gender, str.extract">
+  </label>
+  <div class="steps">
+    <div class="panel step-list" id="step-list" role="listbox" aria-label="Cleaning steps"></div>
+    <article class="panel pad" id="step-detail"></article>
+  </div>
+</section>
+
+<section class="section" id="parquet">
+  <h2 class="h2">Why the cleaned data is also stored as Parquet</h2>
+  <div class="figures mt-4" id="parquet-figures"></div>
+  <div class="grid gap-4 mt-4 lg:grid-cols-2">
+    <div class="panel pad"><h3 class="h3">Read time, log scale</h3><div class="chart-short" id="time-chart"></div></div>
+    <div class="panel pad"><h3 class="h3">Memory held by the result, log scale</h3><div class="chart-short" id="memory-chart"></div></div>
+  </div>
+  <div class="banner mt-4" id="parquet-note"></div>
+</section>
+
+<section class="section">
+  <h2 class="h2">Inside the SQLite database</h2>
+  <p class="muted">Core tables hold the cleaned records. Summary tables are pre-aggregated so charts answer in milliseconds.</p>
+  <div class="steps">
+    <div class="panel step-list" id="table-list" role="listbox" aria-label="Database tables"></div>
+    <article class="panel pad scroll-x" id="table-detail"></article>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-3.1.2.min.js"></script>
+<script src="/static/pipeline.js"></script>
+{% endblock %}
