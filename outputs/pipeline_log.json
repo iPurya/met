@@ -1,0 +1,1761 @@
+[
+  {
+    "step_number": 1,
+    "step_name": "BOM-safe load and literal 'None' / 'N/A' preservation",
+    "problem_description": "The header starts with a UTF-8 byte-order mark, and default read_csv turns the literal text 'None' and 'N/A' into NaN.",
+    "cause": "The export adds a BOM; pandas treats those strings as missing-value markers by default.",
+    "nuance_explanation": "'None' is a real catalogue title here. Loading with keep_default_na=False keeps what was written; true blanks are converted to missing later, explicitly.",
+    "pandas_functions_used": [
+      "read_csv(encoding='utf-8-sig', keep_default_na=False, low_memory=False)",
+      "rename",
+      "isin"
+    ],
+    "rows_affected": 149,
+    "before_samples": [
+      {
+        "object_id": 704927,
+        "values": {
+          "title": null,
+          "dimensions": "Image: 7 3/8 × 9 1/4 in. (18.8 × 23.5 cm)\r\nAlbum page: 10 3/8 × 13 3/4 in. (26.3 × 35 cm)",
+          "credit_line": "Gilman Collection, Gift of The Howard Gilman Foundation, 2005"
+        },
+        "raw": {
+          "title": "None",
+          "dimensions": "Image: 7 3/8 × 9 1/4 in. (18.8 × 23.5 cm)\r\nAlbum page: 10 3/8 × 13 3/4 in. (26.3 × 35 cm)",
+          "credit_line": "Gilman Collection, Gift of The Howard Gilman Foundation, 2005"
+        }
+      },
+      {
+        "object_id": 146118,
+        "values": {
+          "title": "Ribbon",
+          "dimensions": null,
+          "credit_line": null
+        },
+        "raw": {
+          "title": "Ribbon",
+          "dimensions": "",
+          "credit_line": "N/A"
+        }
+      },
+      {
+        "object_id": 554809,
+        "values": {
+          "title": "Fruit Samples: dates and raisins",
+          "dimensions": null,
+          "credit_line": "Rogers Fund, 1927"
+        },
+        "raw": {
+          "title": "Fruit Samples: dates and raisins",
+          "dimensions": "N/A",
+          "credit_line": "Rogers Fund, 1927"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 704927,
+        "values": {
+          "title": "None",
+          "dimensions": "Image: 7 3/8 × 9 1/4 in. (18.8 × 23.5 cm)\r\nAlbum page: 10 3/8 × 13 3/4 in. (26.3 × 35 cm)",
+          "credit_line": "Gilman Collection, Gift of The Howard Gilman Foundation, 2005"
+        }
+      },
+      {
+        "object_id": 146118,
+        "values": {
+          "title": "Ribbon",
+          "dimensions": "",
+          "credit_line": "N/A"
+        }
+      },
+      {
+        "object_id": 554809,
+        "values": {
+          "title": "Fruit Samples: dates and raisins",
+          "dimensions": "N/A",
+          "credit_line": "Rogers Fund, 1927"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 2,
+    "step_name": "Embedded line breaks normalized (part boundaries kept)",
+    "problem_description": "Cells contain CR/LF inside quoted fields, which breaks line-based tools and display.",
+    "cause": "Free-text fields were typed as multi-line entries in the collection system.",
+    "nuance_explanation": "In Dimensions a line break separates physical parts (Overall, Lid, Mount). It becomes '¦' so the boundary survives for parsing; elsewhere it becomes a space.",
+    "pandas_functions_used": [
+      "Series.str.replace"
+    ],
+    "rows_affected": 101731,
+    "before_samples": [
+      {
+        "object_id": 35,
+        "values": {
+          "dimensions": "Overall: 19 7/16 x 13 x 9 1/4 in. (49.4 x 33 x 23.5 cm); 352 oz. 18 dwt. (10977 g)\r\nBody: H. 18 7/8 in. (47.9 cm)\r\nCover: 4 1/4 x 4 13/16 in. (10.8 x 12.2 cm); 19 oz. 6 dwt. (600.1 g)",
+          "medium": "Gold, amethysts, spessartites, tourmalines, fresh water pearls, quartzes, rock crystal, and enamel",
+          "credit_line": "Gift of Edward D. Adams, 1904"
+        },
+        "raw": {
+          "dimensions": "Overall: 19 7/16 x 13 x 9 1/4 in. (49.4 x 33 x 23.5 cm); 352 oz. 18 dwt. (10977 g)\r\nBody: H. 18 7/8 in. (47.9 cm)\r\nCover: 4 1/4 x 4 13/16 in. (10.8 x 12.2 cm); 19 oz. 6 dwt. (600.1 g)",
+          "medium": "Gold, amethysts, spessartites, tourmalines, fresh water pearls, quartzes, rock crystal, and enamel",
+          "credit_line": "Gift of Edward D. Adams, 1904"
+        }
+      },
+      {
+        "object_id": 210,
+        "values": {
+          "dimensions": "Height: 2 1/8 in. (5.4 cm)\r\nDiameter: 4 7/8 in. (12.4 cm)",
+          "medium": "Porcelain",
+          "credit_line": "The Florence I. Balasny-Barnes Collection, Gift of Florence I. Balasny-Barnes, 2008"
+        },
+        "raw": {
+          "dimensions": "Height: 2 1/8 in. (5.4 cm)\r\nDiameter: 4 7/8 in. (12.4 cm)",
+          "medium": "Porcelain",
+          "credit_line": "The Florence I. Balasny-Barnes Collection, Gift of Florence I. Balasny-Barnes, 2008"
+        }
+      },
+      {
+        "object_id": 295,
+        "values": {
+          "dimensions": "Backplate: 4 7/8 x 4 1/4 in. (12.4 x 10.8 cm)\r\nRing pull: Diam. 3 1/4 in. (8.3 cm)",
+          "medium": "Gilt brass",
+          "credit_line": "Gift of Mrs. Edward Hunting Smith, 1968"
+        },
+        "raw": {
+          "dimensions": "Backplate: 4 7/8 x 4 1/4 in. (12.4 x 10.8 cm)\r\nRing pull: Diam. 3 1/4 in. (8.3 cm)",
+          "medium": "Gilt brass",
+          "credit_line": "Gift of Mrs. Edward Hunting Smith, 1968"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 35,
+        "values": {
+          "dimensions": "Overall: 19 7/16 x 13 x 9 1/4 in. (49.4 x 33 x 23.5 cm); 352 oz. 18 dwt. (10977 g) ¦ Body: H. 18 7/8 in. (47.9 cm) ¦ Cover: 4 1/4 x 4 13/16 in. (10.8 x 12.2 cm); 19 oz. 6 dwt. (600.1 g)",
+          "medium": "Gold, amethysts, spessartites, tourmalines, fresh water pearls, quartzes, rock crystal, and enamel",
+          "credit_line": "Gift of Edward D. Adams, 1904"
+        }
+      },
+      {
+        "object_id": 210,
+        "values": {
+          "dimensions": "Height: 2 1/8 in. (5.4 cm) ¦ Diameter: 4 7/8 in. (12.4 cm)",
+          "medium": "Porcelain",
+          "credit_line": "The Florence I. Balasny-Barnes Collection, Gift of Florence I. Balasny-Barnes, 2008"
+        }
+      },
+      {
+        "object_id": 295,
+        "values": {
+          "dimensions": "Backplate: 4 7/8 x 4 1/4 in. (12.4 x 10.8 cm) ¦ Ring pull: Diam. 3 1/4 in. (8.3 cm)",
+          "medium": "Gilt brass",
+          "credit_line": "Gift of Mrs. Edward Hunting Smith, 1968"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 3,
+    "step_name": "HTML tags stripped",
+    "problem_description": "Italics markup such as <i>Wakizashi</i> is stored inside text fields.",
+    "cause": "Web-formatted text was copied into the catalogue export.",
+    "nuance_explanation": "Only known formatting tags are removed, so a literal '<' or '>' in a measurement is not eaten.",
+    "pandas_functions_used": [
+      "Series.str.replace"
+    ],
+    "rows_affected": 719,
+    "before_samples": [
+      {
+        "object_id": 21830,
+        "values": {
+          "object_name": "Blade and mounting for a short sword (<i>Wakizashi</i>)",
+          "medium": "Steel, wood, lacquer, rayskin (<i>same</i>), thread, copper-gold alloy (<i>shakudō</i>), gold, copper-silver alloy (<i>shibuichi</i>)",
+          "dimensions": "L. 22 13/16 in. (57.9 cm); L. of blade 15 1/16 in. (38.2 cm); L. of cutting edge 11 1/8 in. (28.2 cm); D. of curvature 1/8 in. (0.3 cm)"
+        },
+        "raw": {
+          "object_name": "Blade and mounting for a short sword (<i>Wakizashi</i>)",
+          "medium": "Steel, wood, lacquer, rayskin (<i>same</i>), thread, copper-gold alloy (<i>shakudō</i>), gold, copper-silver alloy (<i>shibuichi</i>)",
+          "dimensions": "L. 22 13/16 in. (57.9 cm); L. of blade 15 1/16 in. (38.2 cm); L. of cutting edge 11 1/8 in. (28.2 cm); D. of curvature 1/8 in. (0.3 cm)"
+        }
+      },
+      {
+        "object_id": 21907,
+        "values": {
+          "object_name": "Blade and mounting for a dagger (<i>Tantō</i>)",
+          "medium": "Steel, silver, copper, copper-gold alloy (<i>shakudō</i>), gold, ray skin (<i>same</i>), baleen, lacquer",
+          "dimensions": "L.  9 7/8 in. (25.1 cm); L. of blade 13 9/16 in. (34.5 cm); L. of cutting edge 9 7/16 in. (23.9 cm)"
+        },
+        "raw": {
+          "object_name": "Blade and mounting for a dagger (<i>Tantō</i>)",
+          "medium": "Steel, silver, copper, copper-gold alloy (<i>shakudō</i>), gold, ray skin (<i>same</i>), baleen, lacquer",
+          "dimensions": "L.  9 7/8 in. (25.1 cm); L. of blade 13 9/16 in. (34.5 cm); L. of cutting edge 9 7/16 in. (23.9 cm)"
+        }
+      },
+      {
+        "object_id": 22022,
+        "values": {
+          "object_name": "Armor (<i>Gusoku</i>)",
+          "medium": "Iron, lacquer, silk, gilt copper",
+          "dimensions": "as mounted: H. 53 in. (134.6 cm); W. 32 in. (81.3 cm); D. 20 in. (50.8 cm)"
+        },
+        "raw": {
+          "object_name": "Armor (<i>Gusoku</i>)",
+          "medium": "Iron, lacquer, silk, gilt copper",
+          "dimensions": "as mounted: H. 53 in. (134.6 cm); W. 32 in. (81.3 cm); D. 20 in. (50.8 cm)"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 21830,
+        "values": {
+          "object_name": "Blade and mounting for a short sword (Wakizashi)",
+          "medium": "Steel, wood, lacquer, rayskin (same), thread, copper-gold alloy (shakudō), gold, copper-silver alloy (shibuichi)",
+          "dimensions": "L. 22 13/16 in. (57.9 cm); L. of blade 15 1/16 in. (38.2 cm); L. of cutting edge 11 1/8 in. (28.2 cm); D. of curvature 1/8 in. (0.3 cm)"
+        }
+      },
+      {
+        "object_id": 21907,
+        "values": {
+          "object_name": "Blade and mounting for a dagger (Tantō)",
+          "medium": "Steel, silver, copper, copper-gold alloy (shakudō), gold, ray skin (same), baleen, lacquer",
+          "dimensions": "L.  9 7/8 in. (25.1 cm); L. of blade 13 9/16 in. (34.5 cm); L. of cutting edge 9 7/16 in. (23.9 cm)"
+        }
+      },
+      {
+        "object_id": 22022,
+        "values": {
+          "object_name": "Armor (Gusoku)",
+          "medium": "Iron, lacquer, silk, gilt copper",
+          "dimensions": "as mounted: H. 53 in. (134.6 cm); W. 32 in. (81.3 cm); D. 20 in. (50.8 cm)"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 4,
+    "step_name": "Fixed-width padding and whitespace-only cells normalized",
+    "problem_description": "Artist years are padded to 10 characters ('1794      ') and many cells hold only a space.",
+    "cause": "Fixed-width fields in the source system were concatenated without trimming.",
+    "nuance_explanation": "A single space counts as non-null in pandas, which overstates completeness. Trimming happens around each pipe so artist positions stay aligned.",
+    "pandas_functions_used": [
+      "Series.str.replace",
+      "Series.str.strip"
+    ],
+    "rows_affected": 316549,
+    "before_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "artist_begin_date": "1794      ",
+          "artist_end_date": "1869      ",
+          "artist_suffix": " "
+        },
+        "raw": {
+          "artist_begin_date": "1794      ",
+          "artist_end_date": "1869      ",
+          "artist_suffix": " "
+        }
+      },
+      {
+        "object_id": 2,
+        "values": {
+          "artist_begin_date": "1785      ",
+          "artist_end_date": "1844      ",
+          "artist_suffix": " "
+        },
+        "raw": {
+          "artist_begin_date": "1785      ",
+          "artist_end_date": "1844      ",
+          "artist_suffix": " "
+        }
+      },
+      {
+        "object_id": 10,
+        "values": {
+          "artist_begin_date": "1867      ",
+          "artist_end_date": "1917      ",
+          "artist_suffix": " "
+        },
+        "raw": {
+          "artist_begin_date": "1867      ",
+          "artist_end_date": "1917      ",
+          "artist_suffix": " "
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "artist_begin_date": "1794",
+          "artist_end_date": "1869",
+          "artist_suffix": ""
+        }
+      },
+      {
+        "object_id": 2,
+        "values": {
+          "artist_begin_date": "1785",
+          "artist_end_date": "1844",
+          "artist_suffix": ""
+        }
+      },
+      {
+        "object_id": 10,
+        "values": {
+          "artist_begin_date": "1867",
+          "artist_end_date": "1917",
+          "artist_suffix": ""
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 5,
+    "step_name": "Artist End Date 9999 sentinel removed",
+    "problem_description": "9999 is used for living artists and unknown death dates.",
+    "cause": "A sentinel stands in for an open-ended date range.",
+    "nuance_explanation": "Averaging 9999 would wreck lifespans. The value becomes empty, the pipe stays, and has_open_ended_artist records that the range was open.",
+    "pandas_functions_used": [
+      "Series.str.replace",
+      "Series.ne"
+    ],
+    "rows_affected": 21377,
+    "before_samples": [
+      {
+        "object_id": 35,
+        "values": {
+          "artist_end_date": "1927|9999",
+          "artist_display_name": "Paulding Farnham|Tiffany & Co."
+        },
+        "raw": {
+          "artist_end_date": "1927      |9999      ",
+          "artist_display_name": "Paulding Farnham|Tiffany & Co."
+        }
+      },
+      {
+        "object_id": 134,
+        "values": {
+          "artist_end_date": "9999",
+          "artist_display_name": "United Society of Believers in Christ’s Second Appearing (“Shakers”)"
+        },
+        "raw": {
+          "artist_end_date": "9999      ",
+          "artist_display_name": "United Society of Believers in Christ’s Second Appearing (“Shakers”)"
+        }
+      },
+      {
+        "object_id": 311,
+        "values": {
+          "artist_end_date": "1924|9999|1900",
+          "artist_display_name": "Louis Henry Sullivan|Yale and Towne Manufacturing Company|Dankmar Adler"
+        },
+        "raw": {
+          "artist_end_date": "1924      |9999      |1900      ",
+          "artist_display_name": "Louis Henry Sullivan|Yale and Towne Manufacturing Company|Dankmar Adler"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 35,
+        "values": {
+          "artist_end_date": "1927|",
+          "artist_display_name": "Paulding Farnham|Tiffany & Co.",
+          "has_open_ended_artist": true
+        }
+      },
+      {
+        "object_id": 134,
+        "values": {
+          "artist_end_date": "",
+          "artist_display_name": "United Society of Believers in Christ’s Second Appearing (“Shakers”)",
+          "has_open_ended_artist": true
+        }
+      },
+      {
+        "object_id": 311,
+        "values": {
+          "artist_end_date": "1924||1900",
+          "artist_display_name": "Louis Henry Sullivan|Yale and Towne Manufacturing Company|Dankmar Adler",
+          "has_open_ended_artist": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 6,
+    "step_name": "Future and zero artist-year placeholders removed",
+    "problem_description": "Artist years such as 2050, 2099, 2999 and 0 are not real dates.",
+    "cause": "Placeholder years entered for firms and artists with unknown end dates.",
+    "nuance_explanation": "These are not caught by a 9999-only rule. Anything after 2026 cannot be an observed life date.",
+    "pandas_functions_used": [
+      "Series.str.replace",
+      "DataFrame.any"
+    ],
+    "rows_affected": 1668,
+    "before_samples": [
+      {
+        "object_id": 3315,
+        "values": {
+          "artist_end_date": "2063",
+          "artist_begin_date": "1814",
+          "artist_display_name": "William Adams & Sons"
+        },
+        "raw": {
+          "artist_end_date": "2063      ",
+          "artist_begin_date": "1814      ",
+          "artist_display_name": "William Adams & Sons"
+        }
+      },
+      {
+        "object_id": 21463,
+        "values": {
+          "artist_end_date": "2050",
+          "artist_begin_date": "1852",
+          "artist_display_name": "Shreve & Company"
+        },
+        "raw": {
+          "artist_end_date": "2050      ",
+          "artist_begin_date": "1852      ",
+          "artist_display_name": "Shreve & Company"
+        }
+      },
+      {
+        "object_id": 35796,
+        "values": {
+          "artist_end_date": "1567|1548|1577|2050",
+          "artist_begin_date": "1523|1494|1507|1400",
+          "artist_display_name": "Enea Vico|Polidoro da Caravaggio|Antonio Lafreri|Anonymous, Italian"
+        },
+        "raw": {
+          "artist_end_date": "1567      |1548      |1577      |2050      ",
+          "artist_begin_date": "1523      |1494      |1507      |1400      ",
+          "artist_display_name": "Enea Vico|Polidoro da Caravaggio|Antonio Lafreri|Anonymous, Italian"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 3315,
+        "values": {
+          "artist_end_date": "",
+          "artist_begin_date": "1814",
+          "artist_display_name": "William Adams & Sons"
+        }
+      },
+      {
+        "object_id": 21463,
+        "values": {
+          "artist_end_date": "",
+          "artist_begin_date": "1852",
+          "artist_display_name": "Shreve & Company"
+        }
+      },
+      {
+        "object_id": 35796,
+        "values": {
+          "artist_end_date": "1567|1548|1577|",
+          "artist_begin_date": "1523|1494|1507|1400",
+          "artist_display_name": "Enea Vico|Polidoro da Caravaggio|Antonio Lafreri|Anonymous, Italian"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 7,
+    "step_name": "Year 0 sentinel separated from real BCE/CE years",
+    "problem_description": "0 marks 'unknown', values like 5000 and 9999 mark 'open', yet negative years are real BCE dates.",
+    "cause": "Numeric year fields must be filled, so unknowns were given numbers.",
+    "nuance_explanation": "Negative years are kept. 0 survives only when the other bound and the date text show a real BCE/CE boundary ('1st century CE' = 0-99). fillna(0) would do the opposite of this.",
+    "pandas_functions_used": [
+      "to_numeric",
+      "Series.str.contains",
+      "Series.mask",
+      "astype('Int32')"
+    ],
+    "rows_affected": 1138,
+    "before_samples": [
+      {
+        "object_id": 1813,
+        "values": {
+          "object_begin_date": "0",
+          "object_end_date": "0",
+          "object_date": ""
+        },
+        "raw": {
+          "object_begin_date": "0",
+          "object_end_date": "0",
+          "object_date": ""
+        }
+      },
+      {
+        "object_id": 502176,
+        "values": {
+          "object_begin_date": "5000",
+          "object_end_date": "1",
+          "object_date": "ancient?"
+        },
+        "raw": {
+          "object_begin_date": "5000",
+          "object_end_date": "1",
+          "object_date": "ancient?"
+        }
+      },
+      {
+        "object_id": 552105,
+        "values": {
+          "object_begin_date": "364",
+          "object_end_date": "0",
+          "object_date": "after 364 CE"
+        },
+        "raw": {
+          "object_begin_date": "364",
+          "object_end_date": "0",
+          "object_date": "after 364 CE"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 1813,
+        "values": {
+          "object_begin_date": null,
+          "object_end_date": null,
+          "object_date": ""
+        }
+      },
+      {
+        "object_id": 502176,
+        "values": {
+          "object_begin_date": null,
+          "object_end_date": 1,
+          "object_date": "ancient?"
+        }
+      },
+      {
+        "object_id": 552105,
+        "values": {
+          "object_begin_date": 364,
+          "object_end_date": null,
+          "object_date": "after 364 CE"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 8,
+    "step_name": "BCE sign errors flagged",
+    "problem_description": "The text says BCE only, but the numeric begin year is positive.",
+    "cause": "Manual entry dropped the minus sign, or the text mixes two eras.",
+    "nuance_explanation": "Flagged, not flipped: some entries legitimately combine eras ('3rd century BCE or 14th century?').",
+    "pandas_functions_used": [
+      "Series.str.contains",
+      "Series.gt"
+    ],
+    "rows_affected": 11,
+    "before_samples": [
+      {
+        "object_id": 61035,
+        "values": {
+          "object_date": "3rd century BCE or 14th–17th century?",
+          "object_begin_date": 1368,
+          "object_end_date": 1644
+        },
+        "raw": {
+          "object_date": "3rd century BCE or 14th–17th century?",
+          "object_begin_date": "1368",
+          "object_end_date": "1644"
+        }
+      },
+      {
+        "object_id": 191486,
+        "values": {
+          "object_date": "ring: mid-16th century; cameo: early Hellenistic 4th century BCE",
+          "object_begin_date": 1530,
+          "object_end_date": 1565
+        },
+        "raw": {
+          "object_date": "ring: mid-16th century; cameo: early Hellenistic 4th century BCE",
+          "object_begin_date": "1530",
+          "object_end_date": "1565"
+        }
+      },
+      {
+        "object_id": 465321,
+        "values": {
+          "object_date": "ca. 600 BCE",
+          "object_begin_date": 600,
+          "object_end_date": 600
+        },
+        "raw": {
+          "object_date": "ca. 600 BCE",
+          "object_begin_date": "600",
+          "object_end_date": "600"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 61035,
+        "values": {
+          "object_date": "3rd century BCE or 14th–17th century?",
+          "object_begin_date": 1368,
+          "bce_sign_suspect": true
+        }
+      },
+      {
+        "object_id": 191486,
+        "values": {
+          "object_date": "ring: mid-16th century; cameo: early Hellenistic 4th century BCE",
+          "object_begin_date": 1530,
+          "bce_sign_suspect": true
+        }
+      },
+      {
+        "object_id": 465321,
+        "values": {
+          "object_date": "ca. 600 BCE",
+          "object_begin_date": 600,
+          "bce_sign_suspect": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 9,
+    "step_name": "Free-text Object Date classified by precision",
+    "problem_description": "Object Date holds tens of thousands of formats: ca., centuries, ranges, '?', n.d.",
+    "cause": "Art-historical dating is deliberately imprecise.",
+    "nuance_explanation": "The text is kept as written. A precision class lets charts separate exact years from century-wide estimates instead of treating both as points.",
+    "pandas_functions_used": [
+      "Series.str.contains",
+      "np.select"
+    ],
+    "rows_affected": 491001,
+    "before_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "object_date": "1853"
+        },
+        "raw": {
+          "object_date": "1853"
+        }
+      },
+      {
+        "object_id": 2,
+        "values": {
+          "object_date": "1901"
+        },
+        "raw": {
+          "object_date": "1901"
+        }
+      },
+      {
+        "object_id": 3,
+        "values": {
+          "object_date": "1909–27"
+        },
+        "raw": {
+          "object_date": "1909–27"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "object_date": "1853",
+          "date_precision": "exact_year"
+        }
+      },
+      {
+        "object_id": 2,
+        "values": {
+          "object_date": "1901",
+          "date_precision": "exact_year"
+        }
+      },
+      {
+        "object_id": 3,
+        "values": {
+          "object_date": "1909–27",
+          "date_precision": "range"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 10,
+    "step_name": "AccessionYear parsed to a nullable integer",
+    "problem_description": "The column mixes years, full dates (YYYY-MM-DD) and blanks, giving mixed types on load.",
+    "cause": "Different entry conventions in one field.",
+    "nuance_explanation": "A nullable Int16 keeps unknown years missing rather than 0 or a float like 1979.0.",
+    "pandas_functions_used": [
+      "Series.str.extract",
+      "to_numeric",
+      "astype('Int16')"
+    ],
+    "rows_affected": 114,
+    "before_samples": [
+      {
+        "object_id": 286850,
+        "values": {
+          "accession_year": "2005-02-15"
+        },
+        "raw": {
+          "accession_year": "2005-02-15"
+        }
+      },
+      {
+        "object_id": 504495,
+        "values": {
+          "accession_year": "2022-05-20"
+        },
+        "raw": {
+          "accession_year": "2022-05-20"
+        }
+      },
+      {
+        "object_id": 854653,
+        "values": {
+          "accession_year": "2022-02-09"
+        },
+        "raw": {
+          "accession_year": "2022-02-09"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 286850,
+        "values": {
+          "accession_year": 2005
+        }
+      },
+      {
+        "object_id": 504495,
+        "values": {
+          "accession_year": 2022
+        }
+      },
+      {
+        "object_id": 854653,
+        "values": {
+          "accession_year": 2022
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 11,
+    "step_name": "AccessionYear autofill error repaired",
+    "problem_description": "Objects numbered 2024.626.x carry accession years climbing from 2027 to 2056.",
+    "cause": "Looks like a spreadsheet fill-down: one year per row from 2027 to 2055, then 194 rows all reading 2056.",
+    "nuance_explanation": "The Object Number prefix and Credit Line both say 2024, so the year is restored, not dropped. accession_year_corrected keeps the change auditable.",
+    "pandas_functions_used": [
+      "Series.str.extract",
+      "Series.mask"
+    ],
+    "rows_affected": 223,
+    "before_samples": [
+      {
+        "object_id": 912513,
+        "values": {
+          "accession_year": 2027,
+          "object_number": "2024.626.6",
+          "credit_line": "Gift of the Pilara Family Foundation, 2024"
+        },
+        "raw": {
+          "accession_year": "2027",
+          "object_number": "2024.626.6",
+          "credit_line": "Gift of the Pilara Family Foundation, 2024"
+        }
+      },
+      {
+        "object_id": 912514,
+        "values": {
+          "accession_year": 2028,
+          "object_number": "2024.626.7",
+          "credit_line": "Gift of the Pilara Family Foundation, 2024"
+        },
+        "raw": {
+          "accession_year": "2028",
+          "object_number": "2024.626.7",
+          "credit_line": "Gift of the Pilara Family Foundation, 2024"
+        }
+      },
+      {
+        "object_id": 912515,
+        "values": {
+          "accession_year": 2029,
+          "object_number": "2024.626.8a–c",
+          "credit_line": "Gift of the Pilara Family Foundation, 2024"
+        },
+        "raw": {
+          "accession_year": "2029",
+          "object_number": "2024.626.8a–c",
+          "credit_line": "Gift of the Pilara Family Foundation, 2024"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 912513,
+        "values": {
+          "accession_year": 2024,
+          "object_number": "2024.626.6",
+          "accession_year_corrected": true
+        }
+      },
+      {
+        "object_id": 912514,
+        "values": {
+          "accession_year": 2024,
+          "object_number": "2024.626.7",
+          "accession_year_corrected": true
+        }
+      },
+      {
+        "object_id": 912515,
+        "values": {
+          "accession_year": 2024,
+          "object_number": "2024.626.8a–c",
+          "accession_year_corrected": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 12,
+    "step_name": "Credit Line year cross-checked against AccessionYear",
+    "problem_description": "The year printed in the Credit Line often differs from AccessionYear.",
+    "cause": "A credit line records the year of the gift, bequest or fund, which can precede accession.",
+    "nuance_explanation": "Not an error to overwrite: Object Number years side with AccessionYear. The difference is flagged and both values are kept.",
+    "pandas_functions_used": [
+      "Series.str.extract",
+      "Series.ne"
+    ],
+    "rows_affected": 39746,
+    "before_samples": [
+      {
+        "object_id": 44,
+        "values": {
+          "accession_year": 1910,
+          "credit_line": "Gift of Mrs. Russell Sage, 1909",
+          "object_number": "10.125.444a"
+        },
+        "raw": {
+          "accession_year": "1910",
+          "credit_line": "Gift of Mrs. Russell Sage, 1909",
+          "object_number": "10.125.444a"
+        }
+      },
+      {
+        "object_id": 96,
+        "values": {
+          "accession_year": 1948,
+          "credit_line": "Bequest of Adeline R. Brown, 1947",
+          "object_number": "48.135.107"
+        },
+        "raw": {
+          "accession_year": "1948",
+          "credit_line": "Bequest of Adeline R. Brown, 1947",
+          "object_number": "48.135.107"
+        }
+      },
+      {
+        "object_id": 116,
+        "values": {
+          "accession_year": 1952,
+          "credit_line": "Bequest of Mrs. J. Insley Blair, 1951",
+          "object_number": "52.77.60"
+        },
+        "raw": {
+          "accession_year": "1952",
+          "credit_line": "Bequest of Mrs. J. Insley Blair, 1951",
+          "object_number": "52.77.60"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 44,
+        "values": {
+          "accession_year": 1910,
+          "credit_line_year": 1909,
+          "credit_line_year_differs": true
+        }
+      },
+      {
+        "object_id": 96,
+        "values": {
+          "accession_year": 1948,
+          "credit_line_year": 1947,
+          "credit_line_year_differs": true
+        }
+      },
+      {
+        "object_id": 116,
+        "values": {
+          "accession_year": 1952,
+          "credit_line_year": 1951,
+          "credit_line_year_differs": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 13,
+    "step_name": "Cross-column date conflicts flagged (Begin > End and others)",
+    "problem_description": "Some objects begin after they end, were made after being acquired, or predate their first artist's birth.",
+    "cause": "Entry errors, BCE ranges typed in the wrong order, and firms listed by founding year.",
+    "nuance_explanation": "Silently swapping or deleting would hide the problem. Each conflict is a flag that feeds alerts.",
+    "pandas_functions_used": [
+      "Series.gt",
+      "Series.str.extract",
+      "DataFrame.any"
+    ],
+    "rows_affected": 1553,
+    "before_samples": [
+      {
+        "object_id": 544083,
+        "values": {
+          "object_date": "664–380 BCE",
+          "object_begin_date": -664,
+          "object_end_date": -712,
+          "accession_year": 1930
+        },
+        "raw": {
+          "object_date": "664–380 BCE",
+          "object_begin_date": "-664",
+          "object_end_date": "-712",
+          "accession_year": "1930"
+        }
+      },
+      {
+        "object_id": 544302,
+        "values": {
+          "object_date": "664–332 BCE",
+          "object_begin_date": -664,
+          "object_end_date": -688,
+          "accession_year": 1914
+        },
+        "raw": {
+          "object_date": "664–332 BCE",
+          "object_begin_date": "-664",
+          "object_end_date": "-688",
+          "accession_year": "1914"
+        }
+      },
+      {
+        "object_id": 545261,
+        "values": {
+          "object_date": "664–343 BCE",
+          "object_begin_date": -664,
+          "object_end_date": -688,
+          "accession_year": 1917
+        },
+        "raw": {
+          "object_date": "664–343 BCE",
+          "object_begin_date": "-664",
+          "object_end_date": "-688",
+          "accession_year": "1917"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 544083,
+        "values": {
+          "object_begin_date": -664,
+          "object_end_date": -712,
+          "date_order_error": true,
+          "made_after_acquired": false,
+          "artist_born_after_object": false
+        }
+      },
+      {
+        "object_id": 544302,
+        "values": {
+          "object_begin_date": -664,
+          "object_end_date": -688,
+          "date_order_error": true,
+          "made_after_acquired": false,
+          "artist_born_after_object": false
+        }
+      },
+      {
+        "object_id": 545261,
+        "values": {
+          "object_begin_date": -664,
+          "object_end_date": -688,
+          "date_order_error": true,
+          "made_after_acquired": false,
+          "artist_born_after_object": false
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 14,
+    "step_name": "Multi-artist pipes aligned into one row per artist; broken Constituent ID dropped",
+    "problem_description": "Twelve artist columns are pipe-delimited in parallel, while Constituent ID lost its delimiter ('16254216254').",
+    "cause": "A one-to-many relationship was flattened into single cells.",
+    "nuance_explanation": "All twelve columns are exploded together so position N stays the same artist. Dropping empty segments would shift roles and genders onto the wrong person.",
+    "pandas_functions_used": [
+      "Series.str.split",
+      "Series.str.count",
+      "DataFrame.explode",
+      "groupby().cumcount"
+    ],
+    "rows_affected": 104648,
+    "before_samples": [
+      {
+        "object_id": 120,
+        "values": {
+          "artist_display_name": "Louis C. Tiffany|Tiffany Glass and Decorating Company",
+          "artist_role": "Designer|Maker",
+          "constituent_id": "16254216254"
+        },
+        "raw": {
+          "artist_display_name": "Louis C. Tiffany|Tiffany Glass and Decorating Company",
+          "artist_role": "Designer|Maker",
+          "constituent_id": "16254216254"
+        }
+      },
+      {
+        "object_id": 516,
+        "values": {
+          "artist_display_name": "Pieter Keur|Pieter Rotterdam and Company",
+          "artist_role": "Publisher|Publisher",
+          "constituent_id": "1216121"
+        },
+        "raw": {
+          "artist_display_name": "Pieter Keur|Pieter Rotterdam and Company",
+          "artist_role": "Publisher|Publisher",
+          "constituent_id": "1216121"
+        }
+      },
+      {
+        "object_id": 517,
+        "values": {
+          "artist_display_name": "Louis C. Tiffany|Tiffany Studios",
+          "artist_role": "Designer|Maker",
+          "constituent_id": "16254216254"
+        },
+        "raw": {
+          "artist_display_name": "Louis C. Tiffany|Tiffany Studios",
+          "artist_role": "Designer|Maker",
+          "constituent_id": "16254216254"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 120,
+        "values": {
+          "artists": "1. Louis C. Tiffany [Designer]; 2. Tiffany Glass and Decorating Company [Maker]",
+          "constituent_id": "dropped"
+        }
+      },
+      {
+        "object_id": 516,
+        "values": {
+          "artists": "1. Pieter Keur [Publisher]; 2. Pieter Rotterdam and Company [Publisher]",
+          "constituent_id": "dropped"
+        }
+      },
+      {
+        "object_id": 517,
+        "values": {
+          "artists": "1. Louis C. Tiffany [Designer]; 2. Tiffany Studios [Maker]",
+          "constituent_id": "dropped"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 15,
+    "step_name": "Artist gender recoded as recorded / not recorded",
+    "problem_description": "The only gender value anywhere is 'Female'; blank means male OR unknown.",
+    "cause": "The museum records gender only for women.",
+    "nuance_explanation": "Filling blanks with 'Male' would fabricate data for most artists. No gender ratio is derivable.",
+    "pandas_functions_used": [
+      "Series.where",
+      "groupby().agg",
+      "Series.map",
+      "Series.str.contains",
+      "np.where"
+    ],
+    "rows_affected": 288314,
+    "before_samples": [
+      {
+        "object_id": 35,
+        "values": {
+          "artist_gender": "|",
+          "artist_display_name": "Paulding Farnham|Tiffany & Co."
+        },
+        "raw": {
+          "artist_gender": "|",
+          "artist_display_name": "Paulding Farnham|Tiffany & Co."
+        }
+      },
+      {
+        "object_id": 311,
+        "values": {
+          "artist_gender": "||",
+          "artist_display_name": "Louis Henry Sullivan|Yale and Towne Manufacturing Company|Dankmar Adler"
+        },
+        "raw": {
+          "artist_gender": "||",
+          "artist_display_name": "Louis Henry Sullivan|Yale and Towne Manufacturing Company|Dankmar Adler"
+        }
+      },
+      {
+        "object_id": 444,
+        "values": {
+          "artist_gender": "||||",
+          "artist_display_name": "Thomas Seymour|John Doggett|John Ritto Penniman|Samuel McIntire|Thomas Wightman"
+        },
+        "raw": {
+          "artist_gender": "||||",
+          "artist_display_name": "Thomas Seymour|John Doggett|John Ritto Penniman|Samuel McIntire|Thomas Wightman"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 35,
+        "values": {
+          "artist_gender": "Not recorded|Not recorded",
+          "female_artist_recorded": false
+        }
+      },
+      {
+        "object_id": 311,
+        "values": {
+          "artist_gender": "Not recorded|Not recorded|Not recorded",
+          "female_artist_recorded": false
+        }
+      },
+      {
+        "object_id": 444,
+        "values": {
+          "artist_gender": "Not recorded|Not recorded|Not recorded|Not recorded|Not recorded",
+          "female_artist_recorded": false
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 16,
+    "step_name": "Centimetre values mislabelled 'mm' corrected",
+    "problem_description": "Entries such as '25 3/16 in. (64 mm)' are off by a factor of ten.",
+    "cause": "Unit typo: the metric value is in centimetres.",
+    "nuance_explanation": "Each measurement is tested against its own inch value (ratio ≈ 2.54), because the same cell can also hold true millimetre values such as chain-link diameters.",
+    "pandas_functions_used": [
+      "Series.str.contains",
+      "Series.str.replace(repl=callable)"
+    ],
+    "rows_affected": 14,
+    "before_samples": [
+      {
+        "object_id": 24814,
+        "values": {
+          "dimensions": "Wt. approx. 41 lb. 12 oz. (18.94 kg); 50.160i (gauntlet); L. 11 3/4 in. (29.8 cm); W. 5 3/8 in. (13.7 cm); D. 5 in. (12.7 cm); Wt. 1 lb. (453.6 g); 50.160h (elbow reinforce); H. 8 3/8 in. (21.3 cm); W. 4 1/4 in. (10.8 cm); D. 9 1/2 in. (24.1 cm); Wt. 12.2 oz. (345.9 g); 50.160o (greave); H. 14 13/16 in. (37.6 cm); W. 4 5/8 in. (11.7 cm); D. 5 5/16 in. (13.5 cm); Wt. 1 lb. 9.2 oz. (714.4 g); 50.160n (thigh defense); H. 20 3/8 in. (51.8 cm); W. 6 11/16 in. (17 cm); D. 7 1/2 in. (19.1 cm); Wt. 4 lb. 5.5 oz. (1970.3 g); 50.160u (mail collar with integral bevor); H. 15 5/8 in. (37 cm); W. 31 5/16 in. (79.5 cm); Diam. (outside) of collar links 11/32 in. (8.3 mm); Diam. (inside) of collar links 7/32 in. (5.9 mm); Diam. (outside) of shawl links 5/16 in. (7.7 mm); Diam. (inside) of shawl links 1/4 in. (6.3 mm); 50.160v (mail sleeve); L. 29 1/8 in. (74 cm) W. 13 in. (33 cm); Diam. (outside) of links, 9/32 in. (7.2 mm); Diam. (inside) of links, 3/16 in. (5 mm); 50.160w (mail sleeve): L. 27 5/8 in. (70.0 cm); W. 12 3/16 in. (31.0 mm); Diam. (outside) of links 9/32 in. (6.8 mm); Diam. (inside) of links, 3/16 in. (4.6 mm); 50.160x (pair of mail paunces); H. 8 11/16 in. (22 cm); H. of skirt 14 13/16 in. (37.5 cm); W. of bravette 26 in. (66 cm); Diam. of waist 32 1/8 in. (81.5 cm); Diam. (outside) of links 13/32 in. (10.6 mm); Diam. (inside) of links, 7/32 in. (5.6 mm)"
+        },
+        "raw": {
+          "dimensions": "Wt. approx. 41 lb. 12 oz. (18.94 kg); 50.160i (gauntlet); L. 11 3/4 in. (29.8 cm); W. 5 3/8 in. (13.7 cm); D. 5 in. (12.7 cm); Wt. 1 lb. (453.6 g); 50.160h (elbow reinforce); H. 8 3/8 in. (21.3 cm); W. 4 1/4 in. (10.8 cm); D. 9 1/2 in. (24.1 cm); Wt. 12.2 oz. (345.9 g); 50.160o (greave); H. 14 13/16 in. (37.6 cm); W. 4 5/8 in. (11.7 cm); D. 5 5/16 in. (13.5 cm); Wt. 1 lb. 9.2 oz. (714.4 g); 50.160n (thigh defense); H. 20 3/8 in. (51.8 cm); W. 6 11/16 in. (17 cm); D. 7 1/2 in. (19.1 cm); Wt. 4 lb. 5.5 oz. (1970.3 g); 50.160u (mail collar with integral bevor); H. 15 5/8 in. (37 cm); W. 31 5/16 in. (79.5 cm); Diam. (outside) of collar links 11/32 in. (8.3 mm); Diam. (inside) of collar links 7/32 in. (5.9 mm); Diam. (outside) of shawl links 5/16 in. (7.7 mm); Diam. (inside) of shawl links 1/4 in. (6.3 mm); 50.160v (mail sleeve); L. 29 1/8 in. (74 cm) W. 13 in. (33 cm); Diam. (outside) of links, 9/32 in. (7.2 mm); Diam. (inside) of links, 3/16 in. (5 mm); 50.160w (mail sleeve): L. 27 5/8 in. (70.0 cm); W. 12 3/16 in. (31.0 mm); Diam. (outside) of links 9/32 in. (6.8 mm); Diam. (inside) of links, 3/16 in. (4.6 mm); 50.160x (pair of mail paunces); H. 8 11/16 in. (22 cm); H. of skirt 14 13/16 in. (37.5 cm); W. of bravette 26 in. (66 cm); Diam. of waist 32 1/8 in. (81.5 cm); Diam. (outside) of links 13/32 in. (10.6 mm); Diam. (inside) of links, 7/32 in. (5.6 mm)"
+        }
+      },
+      {
+        "object_id": 27509,
+        "values": {
+          "dimensions": "H. 28 11/16 in. (73.0 cm); W. 62 3/16 in. (158.0 cm); W. of chest 22 13/16 in. (58.0 mm); Diam. (outside) of body links 13/32 in. (10.2 mm); Diam. (inside) of body links 9/32 in. (7.4 mm); Diam. (outside) of collar links 11/32 in. (8.6 mm); Diam. (inside) of collar links 7/32 in. (5.7 mm); Wt. 20 lbs. 10 oz. (9355.3 g)."
+        },
+        "raw": {
+          "dimensions": "H. 28 11/16 in. (73.0 cm); W. 62 3/16 in. (158.0 cm); W. of chest 22 13/16 in. (58.0 mm); Diam. (outside) of body links 13/32 in. (10.2 mm); Diam. (inside) of body links 9/32 in. (7.4 mm); Diam. (outside) of collar links 11/32 in. (8.6 mm); Diam. (inside) of collar links 7/32 in. (5.7 mm); Wt. 20 lbs. 10 oz. (9355.3 g)."
+        }
+      },
+      {
+        "object_id": 32265,
+        "values": {
+          "dimensions": "L. 57 1/4 in. (145.4 cm); Cal. .45 in. (114 mm)"
+        },
+        "raw": {
+          "dimensions": "L. 57 1/4 in. (145.4 cm); Cal. .45 in. (114 mm)"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 24814,
+        "values": {
+          "dimensions": "Wt. approx. 41 lb. 12 oz. (18.94 kg); 50.160i (gauntlet); L. 11 3/4 in. (29.8 cm); W. 5 3/8 in. (13.7 cm); D. 5 in. (12.7 cm); Wt. 1 lb. (453.6 g); 50.160h (elbow reinforce); H. 8 3/8 in. (21.3 cm); W. 4 1/4 in. (10.8 cm); D. 9 1/2 in. (24.1 cm); Wt. 12.2 oz. (345.9 g); 50.160o (greave); H. 14 13/16 in. (37.6 cm); W. 4 5/8 in. (11.7 cm); D. 5 5/16 in. (13.5 cm); Wt. 1 lb. 9.2 oz. (714.4 g); 50.160n (thigh defense); H. 20 3/8 in. (51.8 cm); W. 6 11/16 in. (17 cm); D. 7 1/2 in. (19.1 cm); Wt. 4 lb. 5.5 oz. (1970.3 g); 50.160u (mail collar with integral bevor); H. 15 5/8 in. (37 cm); W. 31 5/16 in. (79.5 cm); Diam. (outside) of collar links 11/32 in. (8.3 mm); Diam. (inside) of collar links 7/32 in. (5.9 mm); Diam. (outside) of shawl links 5/16 in. (7.7 mm); Diam. (inside) of shawl links 1/4 in. (6.3 mm); 50.160v (mail sleeve); L. 29 1/8 in. (74 cm) W. 13 in. (33 cm); Diam. (outside) of links, 9/32 in. (7.2 mm); Diam. (inside) of links, 3/16 in. (5 mm); 50.160w (mail sleeve): L. 27 5/8 in. (70.0 cm); W. 12 3/16 in. (31.0 cm); Diam. (outside) of links 9/32 in. (6.8 mm); Diam. (inside) of links, 3/16 in. (4.6 mm); 50.160x (pair of mail paunces); H. 8 11/16 in. (22 cm); H. of skirt 14 13/16 in. (37.5 cm); W. of bravette 26 in. (66 cm); Diam. of waist 32 1/8 in. (81.5 cm); Diam. (outside) of links 13/32 in. (10.6 mm); Diam. (inside) of links, 7/32 in. (5.6 mm)"
+        }
+      },
+      {
+        "object_id": 27509,
+        "values": {
+          "dimensions": "H. 28 11/16 in. (73.0 cm); W. 62 3/16 in. (158.0 cm); W. of chest 22 13/16 in. (58.0 cm); Diam. (outside) of body links 13/32 in. (10.2 mm); Diam. (inside) of body links 9/32 in. (7.4 mm); Diam. (outside) of collar links 11/32 in. (8.6 mm); Diam. (inside) of collar links 7/32 in. (5.7 mm); Wt. 20 lbs. 10 oz. (9355.3 g)."
+        }
+      },
+      {
+        "object_id": 32265,
+        "values": {
+          "dimensions": "L. 57 1/4 in. (145.4 cm); Cal. .45 in. (114 cm)"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 17,
+    "step_name": "Label-aware centimetre extraction from Dimensions",
+    "problem_description": "Sizes are free text mixing inches, fractions, cm, mm, 'x' and '×', several parts and labels.",
+    "cause": "One descriptive field holds every measurement of every component.",
+    "nuance_explanation": "Taking the first number often measures a mount or lid. Parts are stored separately and one is chosen by label: Overall > Sheet > Image/Plate > other > Frame/Mount.",
+    "pandas_functions_used": [
+      "Series.str.split",
+      "Series.explode",
+      "Series.str.extract",
+      "groupby().first",
+      "np.select",
+      "Series.map"
+    ],
+    "rows_affected": 412593,
+    "before_samples": [
+      {
+        "object_id": 259627,
+        "values": {
+          "dimensions": "Image: 9 3/4 × 7 5/8 in. (24.7 × 19.4 cm) ¦ Sheet: 10 × 8 in. (25.4 × 20.3 cm) ¦ Mount (uneven): approx. 13 5/8 × 8 1/2 in. (34.6 × 21.6 cm)"
+        },
+        "raw": {
+          "dimensions": "Image: 9 3/4 × 7 5/8 in. (24.7 × 19.4 cm)\r\nSheet: 10 × 8 in. (25.4 × 20.3 cm)\r\nMount (uneven): approx. 13 5/8 × 8 1/2 in. (34.6 × 21.6 cm)"
+        }
+      },
+      {
+        "object_id": 259645,
+        "values": {
+          "dimensions": "Image: 9 1/2 × 7 5/8 in. (24.2 × 19.4 cm) ¦ Sheet: 10 × 8 in. (25.4 × 20.3 cm) ¦ Mount: 14 in. × 9 3/16 in. (35.5 × 23.4 cm)"
+        },
+        "raw": {
+          "dimensions": "Image: 9 1/2 × 7 5/8 in. (24.2 × 19.4 cm)\r\nSheet: 10 × 8 in. (25.4 × 20.3 cm)\r\nMount: 14 in. × 9 3/16 in. (35.5 × 23.4 cm)"
+        }
+      },
+      {
+        "object_id": 259664,
+        "values": {
+          "dimensions": "Image: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm) ¦ Sheet: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm) ¦ Mount: 8 1/4 × 11 1/4 in. (21 × 28.6 cm)"
+        },
+        "raw": {
+          "dimensions": "Image: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm)\r\nSheet: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm)\r\nMount: 8 1/4 × 11 1/4 in. (21 × 28.6 cm)"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 259627,
+        "values": {
+          "dimension_part": "sheet",
+          "height_cm": 25.4,
+          "width_cm": 20.3,
+          "diameter_cm": null,
+          "area_cm2": 515.62
+        }
+      },
+      {
+        "object_id": 259645,
+        "values": {
+          "dimension_part": "sheet",
+          "height_cm": 25.4,
+          "width_cm": 20.3,
+          "diameter_cm": null,
+          "area_cm2": 515.62
+        }
+      },
+      {
+        "object_id": 259664,
+        "values": {
+          "dimension_part": "sheet",
+          "height_cm": 19.1,
+          "width_cm": 23.2,
+          "diameter_cm": null,
+          "area_cm2": 443.12
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 18,
+    "step_name": "Culture normalized to a primary value with a hedge flag",
+    "problem_description": "Thousands of variants: 'Japan' vs 'Japanese', 'probably French', 'Greek, Attic'.",
+    "cause": "Free-text attribution with qualifiers and sub-regions.",
+    "nuance_explanation": "The original text is kept. 'probably' is scholarship, not noise, so it becomes culture_hedged instead of vanishing.",
+    "pandas_functions_used": [
+      "Series.str.contains",
+      "Series.str.replace",
+      "Series.replace"
+    ],
+    "rows_affected": 83711,
+    "before_samples": [
+      {
+        "object_id": 454,
+        "values": {
+          "culture": "Dutch, probably"
+        },
+        "raw": {
+          "culture": "Dutch, probably"
+        }
+      },
+      {
+        "object_id": 581,
+        "values": {
+          "culture": "British, probably"
+        },
+        "raw": {
+          "culture": "British, probably"
+        }
+      },
+      {
+        "object_id": 733,
+        "values": {
+          "culture": "British, possibly"
+        },
+        "raw": {
+          "culture": "British, possibly"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 454,
+        "values": {
+          "culture": "Dutch, probably",
+          "culture_primary": "Dutch",
+          "culture_hedged": true
+        }
+      },
+      {
+        "object_id": 581,
+        "values": {
+          "culture": "British, probably",
+          "culture_primary": "British",
+          "culture_hedged": true
+        }
+      },
+      {
+        "object_id": 733,
+        "values": {
+          "culture": "British, possibly",
+          "culture_primary": "British",
+          "culture_hedged": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 19,
+    "step_name": "Tags and their authority URLs split into aligned rows",
+    "problem_description": "Tags, AAT URLs and Wikidata URLs are three parallel pipe lists.",
+    "cause": "Many-to-many tagging flattened into one row.",
+    "nuance_explanation": "The three lists are exploded together so each term keeps its own vocabulary link.",
+    "pandas_functions_used": [
+      "Series.str.split",
+      "DataFrame.explode",
+      "Series.str.repeat"
+    ],
+    "rows_affected": 189206,
+    "before_samples": [
+      {
+        "object_id": 7,
+        "values": {
+          "tags": "Birds|Coins",
+          "tags_aat_url": "http://vocab.getty.edu/page/aat/300266506|http://vocab.getty.edu/page/aat/300037222"
+        },
+        "raw": {
+          "tags": "Birds|Coins",
+          "tags_aat_url": "http://vocab.getty.edu/page/aat/300266506|http://vocab.getty.edu/page/aat/300037222"
+        }
+      },
+      {
+        "object_id": 8,
+        "values": {
+          "tags": "Eagles|Men|Profiles",
+          "tags_aat_url": "http://vocab.getty.edu/page/aat/300250049|http://vocab.getty.edu/page/aat/300025928|http://vocab.getty.edu/page/aat/300123319"
+        },
+        "raw": {
+          "tags": "Eagles|Men|Profiles",
+          "tags_aat_url": "http://vocab.getty.edu/page/aat/300250049|http://vocab.getty.edu/page/aat/300025928|http://vocab.getty.edu/page/aat/300123319"
+        }
+      },
+      {
+        "object_id": 33,
+        "values": {
+          "tags": "Abraham Lincoln|Men|Portraits",
+          "tags_aat_url": "http://vocab.getty.edu/page/ulan/500344436|http://vocab.getty.edu/page/aat/300025928|http://vocab.getty.edu/page/aat/300015637"
+        },
+        "raw": {
+          "tags": "Abraham Lincoln|Men|Portraits",
+          "tags_aat_url": "http://vocab.getty.edu/page/ulan/500344436|http://vocab.getty.edu/page/aat/300025928|http://vocab.getty.edu/page/aat/300015637"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 7,
+        "values": {
+          "tag_rows": [
+            "Birds",
+            "Coins"
+          ]
+        }
+      },
+      {
+        "object_id": 8,
+        "values": {
+          "tag_rows": [
+            "Eagles",
+            "Men",
+            "Profiles"
+          ]
+        }
+      },
+      {
+        "object_id": 33,
+        "values": {
+          "tag_rows": [
+            "Abraham Lincoln",
+            "Men",
+            "Portraits"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 20,
+    "step_name": "Primary Classification extracted from pipe lists",
+    "problem_description": "Classification can list several categories in one cell.",
+    "cause": "Multiple classification assignments.",
+    "nuance_explanation": "Grouping on the raw string would create a separate category per combination. The full list is kept.",
+    "pandas_functions_used": [
+      "Series.str.replace",
+      "Series.str.contains"
+    ],
+    "rows_affected": 69580,
+    "before_samples": [
+      {
+        "object_id": 60502,
+        "values": {
+          "classification": "Fans|Lacquer"
+        },
+        "raw": {
+          "classification": "Fans|Lacquer"
+        }
+      },
+      {
+        "object_id": 60525,
+        "values": {
+          "classification": "Paintings|Fans"
+        },
+        "raw": {
+          "classification": "Paintings|Fans"
+        }
+      },
+      {
+        "object_id": 68451,
+        "values": {
+          "classification": "Fans|Paintings"
+        },
+        "raw": {
+          "classification": "Fans|Paintings"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 60502,
+        "values": {
+          "classification": "Fans|Lacquer",
+          "classification_primary": "Fans"
+        }
+      },
+      {
+        "object_id": 60525,
+        "values": {
+          "classification": "Paintings|Fans",
+          "classification_primary": "Paintings"
+        }
+      },
+      {
+        "object_id": 68451,
+        "values": {
+          "classification": "Fans|Paintings",
+          "classification_primary": "Fans"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 21,
+    "step_name": "Blanks turned into true missing values, with no imputation",
+    "problem_description": "Many columns are 90-100% empty in some departments and complete in others.",
+    "cause": "Departments catalogue different things: coins have no artist, costumes no dimensions text.",
+    "nuance_explanation": "This sparsity is information. Nothing is filled and no row or column is dropped; the per-department rates are saved for the dashboard.",
+    "pandas_functions_used": [
+      "Series.mask",
+      "groupby().mean",
+      "DataFrame.stack"
+    ],
+    "rows_affected": 503713,
+    "before_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "department": "The American Wing",
+          "culture": "",
+          "period": "",
+          "artist_display_name": "James Barton Longacre"
+        },
+        "raw": {
+          "department": "The American Wing",
+          "culture": "",
+          "period": "",
+          "artist_display_name": "James Barton Longacre"
+        }
+      },
+      {
+        "object_id": 9367,
+        "values": {
+          "department": "Modern and Contemporary Art",
+          "culture": "",
+          "period": "",
+          "artist_display_name": "George E. Ohr|Biloxi Art Pottery"
+        },
+        "raw": {
+          "department": "Modern and Contemporary Art",
+          "culture": "",
+          "period": "",
+          "artist_display_name": "George E. Ohr|Biloxi Art Pottery"
+        }
+      },
+      {
+        "object_id": 10931,
+        "values": {
+          "department": "Drawings and Prints",
+          "culture": "",
+          "period": "",
+          "artist_display_name": "William H. Furness Jr."
+        },
+        "raw": {
+          "department": "Drawings and Prints",
+          "culture": "",
+          "period": "",
+          "artist_display_name": "William H. Furness Jr."
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "department": "The American Wing",
+          "culture": null,
+          "period": null,
+          "artist_display_name": "James Barton Longacre"
+        }
+      },
+      {
+        "object_id": 9367,
+        "values": {
+          "department": "Modern and Contemporary Art",
+          "culture": null,
+          "period": null,
+          "artist_display_name": "George E. Ohr|Biloxi Art Pottery"
+        }
+      },
+      {
+        "object_id": 10931,
+        "values": {
+          "department": "Drawings and Prints",
+          "culture": null,
+          "period": null,
+          "artist_display_name": "William H. Furness Jr."
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 22,
+    "step_name": "Sets and shared numbers flagged instead of de-duplicated",
+    "problem_description": "Many records look identical, and some Object Numbers repeat.",
+    "cause": "Sets and series are catalogued item by item; numbering is only unique within a department.",
+    "nuance_explanation": "No Object ID or full row is duplicated, so drop_duplicates on descriptions would delete real objects. Group sizes are recorded instead.",
+    "pandas_functions_used": [
+      "util.hash_pandas_object",
+      "Series.value_counts",
+      "Series.duplicated"
+    ],
+    "rows_affected": 64732,
+    "before_samples": [
+      {
+        "object_id": 3,
+        "values": {
+          "title": "Two-and-a-Half Dollar Coin",
+          "object_number": "67.265.9",
+          "department": "The American Wing"
+        },
+        "raw": {
+          "title": "Two-and-a-Half Dollar Coin",
+          "object_number": "67.265.9",
+          "department": "The American Wing"
+        }
+      },
+      {
+        "object_id": 18,
+        "values": {
+          "title": "Coin, 1/4 Peso",
+          "object_number": "16.74.29",
+          "department": "The American Wing"
+        },
+        "raw": {
+          "title": "Coin, 1/4 Peso",
+          "object_number": "16.74.29",
+          "department": "The American Wing"
+        }
+      },
+      {
+        "object_id": 24,
+        "values": {
+          "title": "Coin, 10 Centavos",
+          "object_number": "16.74.33",
+          "department": "The American Wing"
+        },
+        "raw": {
+          "title": "Coin, 10 Centavos",
+          "object_number": "16.74.33",
+          "department": "The American Wing"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 3,
+        "values": {
+          "title": "Two-and-a-Half Dollar Coin",
+          "object_number": "67.265.9",
+          "identical_description_count": 5,
+          "object_number_shared": false
+        }
+      },
+      {
+        "object_id": 18,
+        "values": {
+          "title": "Coin, 1/4 Peso",
+          "object_number": "16.74.29",
+          "identical_description_count": 2,
+          "object_number_shared": false
+        }
+      },
+      {
+        "object_id": 24,
+        "values": {
+          "title": "Coin, 10 Centavos",
+          "object_number": "16.74.33",
+          "identical_description_count": 6,
+          "object_number_shared": false
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 23,
+    "step_name": "Final data types and per-object quality flag count",
+    "problem_description": "Booleans and timestamps are still text, and flags are spread over several columns.",
+    "cause": "CSV has no types.",
+    "nuance_explanation": "Typed columns are smaller and safer. quality_flag_count lets a dashboard filter suspect records without removing them.",
+    "pandas_functions_used": [
+      "Series.eq",
+      "to_datetime",
+      "DataFrame.sum",
+      "astype"
+    ],
+    "rows_affected": 503713,
+    "before_samples": [
+      {
+        "object_id": 200,
+        "values": {
+          "is_highlight": "True",
+          "is_public_domain": "True",
+          "metadata_date": "10/3/2025 4:51:20 AM"
+        },
+        "raw": {
+          "is_highlight": "True",
+          "is_public_domain": "True",
+          "metadata_date": "10/3/2025 4:51:20 AM"
+        }
+      },
+      {
+        "object_id": 1,
+        "values": {
+          "is_highlight": "False",
+          "is_public_domain": "False",
+          "metadata_date": "8/14/2024 4:52:51 AM"
+        },
+        "raw": {
+          "is_highlight": "False",
+          "is_public_domain": "False",
+          "metadata_date": "8/14/2024 4:52:51 AM"
+        }
+      },
+      {
+        "object_id": 364,
+        "values": {
+          "is_highlight": "True",
+          "is_public_domain": "True",
+          "metadata_date": "10/31/2026 4:54:23 AM"
+        },
+        "raw": {
+          "is_highlight": "True",
+          "is_public_domain": "True",
+          "metadata_date": "10/31/2026 4:54:23 AM"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 200,
+        "values": {
+          "is_highlight": true,
+          "is_public_domain": true,
+          "metadata_date": "2025-10-03 04:51:20",
+          "quality_flag_count": 0
+        }
+      },
+      {
+        "object_id": 1,
+        "values": {
+          "is_highlight": false,
+          "is_public_domain": false,
+          "metadata_date": "2024-08-14 04:52:51",
+          "quality_flag_count": 0
+        }
+      },
+      {
+        "object_id": 364,
+        "values": {
+          "is_highlight": true,
+          "is_public_domain": true,
+          "metadata_date": "2026-10-31 04:54:23",
+          "quality_flag_count": 0
+        }
+      }
+    ]
+  }
+]
