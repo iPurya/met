@@ -1,0 +1,75 @@
+"""FastAPI application: pages and a JSON API backed live by outputs/met_museum.db."""
+import json
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Literal, Optional
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from webapp import queries as Q
+
+HERE = Path(__file__).parent
+PAGES = [("/", "pipeline", "Pipeline walkthrough")]
+
+
+def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:
+    db_path, outputs_dir = Path(db_path), Path(outputs_dir)
+    app = FastAPI(title="The Met, cleaned", docs_url="/api/docs", redoc_url=None)
+    # Local app: refuse other Host headers so a web page cannot reach it through DNS rebinding.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    templates = Jinja2Templates(directory=HERE / "templates")
+
+    @contextmanager
+    def db(write: bool = False):
+        # One short-lived connection per request, so a pipeline rebuild can swap the file between requests.
+        con = sqlite3.connect(f"file:{db_path.as_posix()}?mode={'rw' if write else 'ro'}", uri=True, timeout=5)
+        con.row_factory = sqlite3.Row
+        try:
+            yield con
+            if write:
+                con.commit()
+        finally:
+            con.close()
+
+    def read_output(name: str):
+        path = outputs_dir / name
+        if not path.exists():
+            raise HTTPException(404, f"{name} not found. Run the pipeline first.")
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    def page(path: str, key: str):
+        def view(request: Request):
+            return templates.TemplateResponse(request, f"{key}.html", {"pages": PAGES, "active": path})
+        app.get(path, include_in_schema=False)(view)
+
+    for path, key, _ in PAGES:
+        page(path, key)
+
+    # ---- pipeline walkthrough
+    @app.get("/api/pipeline")
+    def pipeline():
+        return read_output("pipeline_log.json")
+
+    @app.get("/api/benchmark")
+    def benchmark():
+        return read_output("parquet_benchmark.json")
+
+    @app.get("/api/overview")
+    def overview():
+        with db() as con:
+            totals = Q.kpis(con)
+        parquet = outputs_dir / "met_cleaned.parquet"
+        return {"objects": totals["objects"], "db_mb": round(db_path.stat().st_size / 1e6, 1),
+                "parquet_mb": round(parquet.stat().st_size / 1e6, 1) if parquet.exists() else None}
+
+    @app.get("/api/db/schema")
+    def db_schema():
+        with db() as con:
+            return Q.schema(con)
+
+    return app
