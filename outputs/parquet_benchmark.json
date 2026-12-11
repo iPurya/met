@@ -1,0 +1,69 @@
+{
+  "query": {
+    "columns": [
+      "object_id",
+      "department",
+      "object_begin_date",
+      "culture_primary"
+    ],
+    "filter": "department == 'Egyptian Art'",
+    "repeats": 3
+  },
+  "environment": {
+    "pandas": "3.0.2",
+    "pyarrow": "23.0.1",
+    "note": "warm OS file cache; times are medians"
+  },
+  "disk_mb": {
+    "csv": 341.3,
+    "parquet": 52.8
+  },
+  "seconds": {
+    "csv_full": 7.6072,
+    "csv_pruned_filtered": 2.2349,
+    "parquet_full": 0.0928,
+    "parquet_pruned": 0.0163,
+    "parquet_pruned_filtered": 0.0088
+  },
+  "memory_mb": {
+    "csv_full": 514.81,
+    "csv_pruned_filtered": 1.47,
+    "parquet_full": 542.73,
+    "parquet_pruned": 25.91,
+    "parquet_pruned_filtered": 1.16
+  },
+  "shape": {
+    "csv_full": [
+      503713,
+      54
+    ],
+    "csv_pruned_filtered": [
+      28159,
+      4
+    ],
+    "parquet_full": [
+      503713,
+      78
+    ],
+    "parquet_pruned": [
+      503713,
+      4
+    ],
+    "parquet_pruned_filtered": [
+      28159,
+      4
+    ]
+  },
+  "rows": {
+    "csv_filtered": 28159,
+    "parquet_filtered": 28159
+  },
+  "row_groups": {
+    "read": 2,
+    "total": 21
+  },
+  "speedup": {
+    "full_read": 82.0,
+    "pruned_filtered": 255.2
+  }
+}
