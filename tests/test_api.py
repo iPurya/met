@@ -24,3 +24,20 @@ def test_pipeline_benchmark_and_live_schema(client):
     tables = {t["name"]: t for t in client.get("/api/db/schema").json()}
     assert tables["objects"]["rows"] == 4 and "summary_hexbin" in tables
     assert "object_search_data" not in tables
+
+
+def test_dashboard_follows_department_filter(client):
+    assert client.get("/api/dashboard/kpis").json()["objects"] == 4
+    assert client.get("/api/dashboard/kpis", params={"department": "Egypt"}).json()["objects"] == 2
+    heat = client.get("/api/dashboard/heatmap", params={"department": "Arms"}).json()
+    assert sum(c["n"] for c in heat["cells"]) == 2 and heat["coverage"] == {"used": 2, "total": 2}
+    area = client.get("/api/dashboard/area").json()
+    assert {g["department"] for g in area["groups"]} == {"Arms", "Egypt"}
+    nu = client.get("/api/dashboard/nuances").json()
+    assert {(r["stage"], r["bucket"]) for r in nu["gender"]} == {("naive", "Male (fabricated)"), ("pipeline", "Not recorded")}
+
+
+def test_cultures_fold_tail_into_other(client):
+    got = client.get("/api/dashboard/cultures", params={"top": 1}).json()
+    assert [s["culture"] for s in got["series"]][-1] == "Other"
+    assert sum(sum(s["values"]) for s in got["series"]) == got["coverage"]["used"] == 3

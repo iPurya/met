@@ -72,4 +72,40 @@ def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:
         with db() as con:
             return Q.schema(con)
 
+    # ---- dashboard
+    @app.get("/api/departments")
+    def departments():
+        with db() as con:
+            return Q.departments(con)
+
+    @app.get("/api/cultures")
+    def cultures():
+        with db() as con:
+            return Q.cultures(con)
+
+    @app.get("/api/dashboard/kpis")
+    def kpis(department: Optional[str] = None):
+        with db() as con:
+            return Q.kpis(con, department)
+
+    @app.get("/api/dashboard/heatmap")
+    def heatmap(department: Optional[str] = None):
+        with db() as con:
+            return Q.heatmap(con, department)
+
+    @app.get("/api/dashboard/area")
+    def area(department: Optional[str] = None):
+        with db() as con:
+            return Q.area(con, department)
+
+    @app.get("/api/dashboard/cultures")
+    def culture_stream(department: Optional[str] = None, top: int = Query(12, ge=1, le=12)):
+        with db() as con:
+            return Q.culture_stream(con, department, top)
+
+    @app.get("/api/dashboard/nuances")
+    def nuances(department: Optional[str] = None):
+        with db() as con:
+            return Q.nuances(con, department)
+
     return app
