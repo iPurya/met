@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "met-app", "runtimeExecutable": "python", "runtimeArgs": ["run_app.py"], "port": 8000 }
+  ]
+}
