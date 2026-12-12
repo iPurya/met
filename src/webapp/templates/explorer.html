@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Object explorer | The Met, cleaned{% endblock %}
+{% block content %}
+<h1 class="headline">Search the cleaned collection</h1>
+<p class="lede">Queries run directly against <code>met_museum.db</code>. Keywords match the start of words in titles and
+  artist names.</p>
+
+<form id="search" class="panel pad mt-6 grid gap-3 md:grid-cols-3 lg:grid-cols-6">
+  <label class="field lg:col-span-2">Title or artist
+    <input class="input" name="q" type="search" maxlength="200" placeholder="Try: hokusai wave"></label>
+  <label class="field">Department
+    <select class="input" name="department" id="department"><option value="">Any</option></select></label>
+  <label class="field">Culture
+    <input class="input" name="culture" list="cultures" placeholder="Any"><datalist id="cultures"></datalist></label>
+  <label class="field">Made from year
+    <input class="input" name="year_from" type="number" placeholder="-500 is 500 BCE"></label>
+  <label class="field">Made to year
+    <input class="input" name="year_to" type="number"></label>
+  <label class="flex items-center gap-2 lg:col-span-4"><input type="checkbox" name="flagged"> Only records with a quality flag</label>
+  <div class="flex gap-2 lg:col-span-2 lg:justify-end">
+    <button class="button" type="submit">Search</button>
+    <button class="button-quiet" type="reset">Clear filters</button>
+  </div>
+</form>
+
+<p class="muted mt-4 num" id="summary" aria-live="polite"></p>
+<div class="panel scroll-x mt-2">
+  <table class="table">
+    <thead><tr><th>Object</th><th>Artist</th><th>Department</th><th>Culture</th><th>Made</th><th>Acquired</th><th>Flags</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+</div>
+<div class="flex items-center justify-end gap-3 mt-3">
+  <button class="button-quiet" id="prev">Previous page</button>
+  <span class="muted num" id="pager"></span>
+  <button class="button-quiet" id="next">Next page</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="/static/explorer.js"></script>
+{% endblock %}
