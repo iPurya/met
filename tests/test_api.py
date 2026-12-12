@@ -41,3 +41,19 @@ def test_cultures_fold_tail_into_other(client):
     got = client.get("/api/dashboard/cultures", params={"top": 1}).json()
     assert [s["culture"] for s in got["series"]][-1] == "Other"
     assert sum(sum(s["values"]) for s in got["series"]) == got["coverage"]["used"] == 3
+
+
+@pytest.mark.parametrize("params,ids", [
+    ({}, [1, 2, 3, 4]), ({"department": "Egypt"}, [3, 4]), ({"culture": "French"}, [2]),
+    ({"year_from": -6000, "year_to": 0}, [3]), ({"flagged": True}, [2]), ({"q": "masamune"}, [1]),
+    ({"q": "scar"}, [3]), ({"q": "\"'; drop table objects;--"}, []), ({"q": "***"}, [1, 2, 3, 4]),
+])
+def test_object_search(client, params, ids):
+    got = client.get("/api/objects", params=params).json()
+    assert [r["object_id"] for r in got["rows"]] == ids and got["total"] == len(ids)
+
+
+def test_object_search_paginates(client):
+    got = client.get("/api/objects", params={"page": 2, "page_size": 3}).json()
+    assert [r["object_id"] for r in got["rows"]] == [4] and got["total"] == 4
+    assert client.get("/api/objects", params={"page_size": 10_000}).status_code == 422

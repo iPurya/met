@@ -111,3 +111,31 @@ def nuances(con, department=None) -> dict:
     data = rows(con, f"SELECT nuance, stage, bucket, bucket_order, SUM(n) AS n FROM summary_nuances{_where(where)} "
                      "GROUP BY nuance, stage, bucket, bucket_order ORDER BY nuance, stage, bucket_order", args)
     return {name: [r for r in data if r["nuance"] == name] for name in ["accession_year", "artist_end", "gender"]}
+
+
+def search(con, *, department=None, culture=None, year_from=None, year_to=None, flagged=False, q=None,
+           page=1, page_size=25) -> dict:
+    where, args = _dept(department, "o.department")
+    for clause, value in [("o.culture_primary = ?", culture or None), ("o.object_begin_date >= ?", year_from),
+                          ("o.object_begin_date <= ?", year_to)]:
+        if value is not None:
+            where.append(clause)
+            args.append(value)
+    if flagged:
+        where.append("o.quality_flag_count > 0")
+    tokens = re.findall(r"\w+", q or "")
+    if tokens:  # only word characters reach FTS, each quoted and prefix-matched
+        where.append("o.object_id IN (SELECT rowid FROM object_search WHERE object_search MATCH ?)")
+        args.append(" ".join(f'"{t}"*' for t in tokens[:8]))
+    total = con.execute(f"SELECT COUNT(*) FROM objects AS o{_where(where)}", args).fetchone()[0]
+    columns = ["object_id", "object_number", "title", "object_name", "department", "culture_primary", "object_date",
+               "object_begin_date", "object_end_date", "accession_year", "medium", "dimensions", "area_cm2",
+               "credit_line", "classification_primary", "link_resource", "quality_flag_count", *FLAG_NAMES]
+    page_rows = rows(con, f"""
+        WITH hit AS (SELECT o.object_id FROM objects AS o{_where(where)} ORDER BY o.object_id LIMIT ? OFFSET ?)
+        SELECT {', '.join('o.' + c for c in columns)}, s.artists
+        FROM hit JOIN objects AS o USING (object_id) LEFT JOIN object_search AS s ON s.rowid = o.object_id
+        ORDER BY o.object_id""", [*args, page_size, (page - 1) * page_size])
+    for row in page_rows:
+        row["flags"] = [f for f in FLAG_NAMES if row.pop(f)]
+    return {"total": total, "page": page, "page_size": page_size, "rows": page_rows}

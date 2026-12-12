@@ -108,4 +108,13 @@ def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:
         with db() as con:
             return Q.nuances(con, department)
 
+    # ---- explorer
+    @app.get("/api/objects")
+    def objects(department: Optional[str] = None, culture: Optional[str] = None, year_from: Optional[int] = None,
+                year_to: Optional[int] = None, flagged: bool = False, q: Optional[str] = Query(None, max_length=200),
+                page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
+        with db() as con:
+            return Q.search(con, department=department, culture=culture, year_from=year_from, year_to=year_to,
+                            flagged=flagged, q=q, page=page, page_size=page_size)
+
     return app
