@@ -13,7 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from webapp import queries as Q
 
 HERE = Path(__file__).parent
-PAGES = [("/", "pipeline", "Pipeline walkthrough")]
+PAGES = [("/", "pipeline", "Pipeline walkthrough"), ("/dashboard", "dashboard", "Story dashboard")]
 
 
 def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:

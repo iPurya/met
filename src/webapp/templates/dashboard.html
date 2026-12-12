@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Story dashboard | The Met, cleaned{% endblock %}
+{% block content %}
+<h1 class="headline">When things were made, and when the museum got them</h1>
+<p class="lede">Every chart is a live query. Each label says how much of the collection that chart can actually see.</p>
+
+<label class="field mt-6 max-w-md">Department
+  <select class="input" id="department"><option value="">All departments</option></select>
+</label>
+<div class="figures mt-4" id="kpis" aria-live="polite"></div>
+
+<section class="exhibit">
+  <div class="panel pad">
+    <h2 class="h2">Year made against year acquired</h2>
+    <div class="chart" id="heatmap" style="height:540px"></div>
+  </div>
+  <aside class="label">
+    <h3 class="h3">Density of 500,000 objects</h3>
+    <div class="coverage" data-coverage="heatmap"></div>
+    <details open><summary>Why this chart?</summary>
+      <p>A scatter plot would stack hundreds of thousands of points on top of each other, so one dot and ten thousand
+        dots look the same. Binning and colouring by log count shows where the collection really sits.</p>
+      <p>Columns are 100 years wide before 1500, 25 years to 1800, then 5 years, so antiquity and the modern era both
+        stay readable. Compare colour within one of those ranges, not across them. Everything before 3000 BCE shares
+        the first column. The line marks objects acquired the year they were made.</p>
+    </details>
+  </aside>
+</section>
+
+<section class="exhibit">
+  <div class="panel pad">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="h2">How big are the objects?</h2>
+      <div><button class="button-quiet" data-scale="log" aria-pressed="true">Log scale</button>
+        <button class="button-quiet" data-scale="linear" aria-pressed="false">Linear scale</button></div>
+    </div>
+    <div class="chart" id="area" style="height:620px"></div>
+  </div>
+  <aside class="label">
+    <h3 class="h3">Object area by department</h3>
+    <div class="coverage" data-coverage="area"></div>
+    <p id="area-missing"></p>
+    <details open><summary>Why this chart?</summary>
+      <p>Sizes run from a seal to a temple wall, about eight powers of ten. On a linear axis every department collapses
+        into a sliver at zero. Switch scales to see it.</p>
+      <p>Each shape is drawn from 201 quantiles held in the database. The box marks the median and middle half.
+        Area is height × width; height × diameter for upright round objects.</p>
+    </details>
+  </aside>
+</section>
+
+<section class="exhibit">
+  <div class="panel pad">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="h2">Which cultures arrived, decade by decade</h2>
+      <div><button class="button-quiet" data-stack="stream" aria-pressed="true">Stream</button>
+        <button class="button-quiet" data-stack="stacked" aria-pressed="false">Stacked</button>
+        <button class="button-quiet" data-stack="share" aria-pressed="false">Share</button></div>
+    </div>
+    <div class="chart" id="stream" style="height:540px"></div>
+    <details class="mt-2"><summary class="cursor-pointer muted">Show the numbers as a table</summary>
+      <div class="scroll-x" id="stream-table"></div></details>
+  </div>
+  <aside class="label">
+    <h3 class="h3">Top 12 cultures and the rest</h3>
+    <div class="coverage" data-coverage="stream"></div>
+    <details open><summary>Why this chart?</summary>
+      <p>The stream shows both the size of each acquisition wave and whose work it was. A single large gift can swell
+        one band for a decade.</p>
+      <p>Cultures ranked 9 to 12 repeat a colour with a diagonal pattern. The 2020s are a partial decade. The share
+        view compares mix when volumes differ widely.</p>
+    </details>
+  </aside>
+</section>
+
+<section class="section">
+  <h2 class="h2">What naive cleaning would have got wrong</h2>
+  <div class="grid gap-4 mt-4 lg:grid-cols-3">
+    <article class="panel pad"><h3 class="h3">Accession years from the future</h3><div class="chart-short" id="nu-accession"></div>
+      <p class="muted" id="nu-accession-text"></p>
+      <div class="coverage mt-3" data-coverage="nu-accession"></div>
+      <details class="mt-3"><summary class="cursor-pointer font-bold">Why this chart?</summary>
+        <p class="muted mt-2">Raw and cleaned counts sit side by side on a log axis, so a few hundred impossible years stay visible next to thousands of real ones.</p></details></article>
+    <article class="panel pad"><h3 class="h3">Death dates that are not dates</h3><div class="chart-short" id="nu-artist"></div>
+      <p class="muted" id="nu-artist-text"></p>
+      <div class="coverage mt-3" data-coverage="nu-artist"></div>
+      <details class="mt-3"><summary class="cursor-pointer font-bold">Why this chart?</summary>
+        <p class="muted mt-2">Bars compare how many artist credits held each placeholder before and after cleaning. A missing blue bar means none are left.</p></details></article>
+    <article class="panel pad"><h3 class="h3">The men who were never recorded</h3><div class="chart-short" id="nu-gender"></div>
+      <p class="muted" id="nu-gender-text"></p>
+      <div class="coverage mt-3" data-coverage="nu-gender"></div>
+      <details class="mt-3"><summary class="cursor-pointer font-bold">Why this chart?</summary>
+        <p class="muted mt-2">The two bars are the same credits labelled two ways. Only the label changes, which shows the judgment call more plainly than a count.</p></details></article>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.plot.ly/plotly-3.1.2.min.js"></script>
+<script src="/static/dashboard.js"></script>
+{% endblock %}
