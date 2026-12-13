@@ -1,4 +1,4 @@
-"""FastAPI application: pages and a JSON API backed live by outputs/met_museum.db."""
+"""FastAPI application: four pages plus a JSON API backed live by outputs/met_museum.db."""
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -8,6 +8,7 @@ from typing import Literal, Optional
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from webapp import queries as Q
@@ -15,6 +16,27 @@ from webapp import queries as Q
 HERE = Path(__file__).parent
 PAGES = [("/", "pipeline", "Pipeline walkthrough"), ("/dashboard", "dashboard", "Story dashboard"),
          ("/explorer", "explorer", "Object explorer")]
+
+
+class StatusIn(BaseModel):
+    status: Literal["open", "acknowledged", "resolved"]
+
+
+class RuleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    metric: Literal["acquisitions_per_year", "quality_flags"]
+    flag: Optional[Literal["any", "date_order_error", "made_after_acquired", "artist_born_after_object",
+                           "bce_sign_suspect", "accession_year_corrected"]] = None
+    department: Optional[str] = Field(default=None, max_length=80)
+    threshold: int = Field(ge=0, le=10_000_000)
+
+    @model_validator(mode="after")
+    def flag_matches_metric(self):
+        if self.metric == "quality_flags" and not self.flag:
+            raise ValueError("choose which quality flag to watch")
+        if self.metric == "acquisitions_per_year":
+            self.flag = None
+        return self
 
 
 def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:
@@ -117,5 +139,39 @@ def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:
         with db() as con:
             return Q.search(con, department=department, culture=culture, year_from=year_from, year_to=year_to,
                             flagged=flagged, q=q, page=page, page_size=page_size)
+
+    # ---- alerts
+    @app.get("/api/alerts")
+    def alerts(alert_type: Optional[str] = None, severity: Optional[str] = None, status: Optional[str] = None,
+               department: Optional[str] = None, page: int = Query(1, ge=1)):
+        with db() as con:
+            return Q.alerts(con, alert_type=alert_type, severity=severity, status=status, department=department,
+                            page=page)
+
+    @app.patch("/api/alerts/{alert_id}")
+    def update_alert(alert_id: int, body: StatusIn):
+        with db(write=True) as con:
+            row = Q.set_alert_status(con, alert_id, body.status)
+        if row is None:
+            raise HTTPException(404, "No alert with that id")
+        return row
+
+    @app.get("/api/rules")
+    def rules():
+        with db() as con:
+            return Q.list_rules(con)
+
+    @app.post("/api/rules", status_code=201)
+    def add_rule(body: RuleIn):
+        with db(write=True) as con:
+            return Q.create_rule(con, **body.model_dump())
+
+    @app.delete("/api/rules/{rule_id}", status_code=204)
+    def remove_rule(rule_id: int):
+        with db(write=True) as con:
+            found = Q.delete_rule(con, rule_id)
+        if not found:
+            raise HTTPException(404, "No rule with that id")
+        return Response(status_code=204)
 
     return app

@@ -57,3 +57,37 @@ def test_object_search_paginates(client):
     got = client.get("/api/objects", params={"page": 2, "page_size": 3}).json()
     assert [r["object_id"] for r in got["rows"]] == [4] and got["total"] == 4
     assert client.get("/api/objects", params={"page_size": 10_000}).status_code == 422
+
+
+def test_alert_status_update(client):
+    assert client.patch("/api/alerts/1", json={"status": "acknowledged"}).json()["status"] == "acknowledged"
+    listed = client.get("/api/alerts", params={"status": "open"}).json()
+    assert [a["alert_id"] for a in listed["rows"]] == [2] and listed["counts"]["acknowledged"] == 1
+    assert client.patch("/api/alerts/99", json={"status": "resolved"}).status_code == 404
+    assert client.patch("/api/alerts/1", json={"status": "gone"}).status_code == 422
+
+
+def test_watch_rule_create_evaluate_delete(client):
+    made = client.post("/api/rules", json={"name": "Any year", "metric": "acquisitions_per_year", "threshold": 0})
+    assert made.status_code == 201 and made.json()["match_count"] == 3
+    rule_id = made.json()["rule_id"]
+    flags = client.post("/api/rules", json={"name": "Repairs", "metric": "quality_flags",
+                                            "flag": "accession_year_corrected", "threshold": 0}).json()
+    assert flags["matches"] == [{"department": "Arms", "year": None, "value": 1}]
+    assert len(client.get("/api/rules").json()) == 2
+    assert client.delete(f"/api/rules/{rule_id}").status_code == 204
+    assert client.delete(f"/api/rules/{rule_id}").status_code == 404
+
+
+@pytest.mark.parametrize("body", [
+    {"name": "", "metric": "acquisitions_per_year", "threshold": 1},
+    {"name": "x", "metric": "sql", "threshold": 1},
+    {"name": "x", "metric": "quality_flags", "threshold": 1},
+    {"name": "x", "metric": "acquisitions_per_year", "threshold": -1},
+])
+def test_watch_rule_rejects_bad_input(client, body):
+    assert client.post("/api/rules", json=body).status_code == 422
+
+
+def test_foreign_host_header_is_refused(client):
+    assert client.get("/api/rules", headers={"host": "evil.example"}).status_code == 400

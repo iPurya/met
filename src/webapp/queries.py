@@ -139,3 +139,57 @@ def search(con, *, department=None, culture=None, year_from=None, year_to=None, 
     for row in page_rows:
         row["flags"] = [f for f in FLAG_NAMES if row.pop(f)]
     return {"total": total, "page": page, "page_size": page_size, "rows": page_rows}
+
+
+def alerts(con, *, alert_type=None, severity=None, status=None, department=None, page=1, page_size=50) -> dict:
+    pairs = [("alert_type = ?", alert_type), ("severity = ?", severity), ("status = ?", status),
+             ("department = ?", department)]
+    where = [c for c, v in pairs if v]
+    args = [v for _, v in pairs if v]
+    total = con.execute(f"SELECT COUNT(*) FROM quality_alerts{_where(where)}", args).fetchone()[0]
+    page_rows = rows(con, f"""
+        SELECT * FROM quality_alerts{_where(where)}
+        ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, alert_type, alert_id
+        LIMIT ? OFFSET ?""", [*args, page_size, (page - 1) * page_size])
+    counts = {"open": 0, "acknowledged": 0, "resolved": 0}
+    counts.update({r["status"]: r["n"] for r in rows(con, "SELECT status, COUNT(*) AS n FROM quality_alerts "
+                                                           "GROUP BY status")})
+    open_high = con.execute("SELECT COUNT(*) FROM quality_alerts WHERE status='open' AND severity='high'").fetchone()[0]
+    spikes = con.execute("SELECT COUNT(*) FROM quality_alerts WHERE alert_type='acquisition_spike'").fetchone()[0]
+    return {"total": total, "page": page, "page_size": page_size, "rows": page_rows, "counts": counts,
+            "open_high": open_high, "spikes": spikes}
+
+
+def set_alert_status(con, alert_id: int, status: str):
+    changed = con.execute("UPDATE quality_alerts SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE alert_id = ?",
+                          [status, alert_id]).rowcount
+    if not changed:
+        return None
+    return rows(con, "SELECT * FROM quality_alerts WHERE alert_id = ?", [alert_id])[0]
+
+
+def evaluate_rule(con, rule: dict, sample: int = 10) -> dict:
+    """Run one watch rule against the live summary tables."""
+    where, args = _dept(rule.get("department"))
+    if rule["metric"] == "acquisitions_per_year":
+        sql = "SELECT department, year, n AS value FROM summary_acquisitions"
+        where, args = ["n > ?", *where], [rule["threshold"], *args]
+    else:
+        sql = "SELECT department, NULL AS year, n AS value FROM summary_quality"
+        where, args = ["flag = ?", "n > ?", *where], [rule["flag"], rule["threshold"], *args]
+    found = rows(con, f"{sql}{_where(where)} ORDER BY n DESC", args)
+    return {**rule, "match_count": len(found), "matches": found[:sample]}
+
+
+def list_rules(con) -> list:
+    return [evaluate_rule(con, r) for r in rows(con, "SELECT * FROM watch_rules ORDER BY rule_id DESC")]
+
+
+def create_rule(con, *, name, metric, flag, department, threshold) -> dict:
+    rule_id = con.execute("INSERT INTO watch_rules (name, metric, flag, department, threshold) VALUES (?, ?, ?, ?, ?)",
+                          [name, metric, flag, department, threshold]).lastrowid
+    return evaluate_rule(con, rows(con, "SELECT * FROM watch_rules WHERE rule_id = ?", [rule_id])[0])
+
+
+def delete_rule(con, rule_id: int) -> bool:
+    return con.execute("DELETE FROM watch_rules WHERE rule_id = ?", [rule_id]).rowcount > 0
