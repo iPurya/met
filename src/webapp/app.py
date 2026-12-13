@@ -39,11 +39,11 @@ class RuleIn(BaseModel):
         return self
 
 
-def create_app(db_path: Path, outputs_dir: Path) -> FastAPI:
+def create_app(db_path: Path, outputs_dir: Path, allowed_hosts: tuple[str, ...] = ()) -> FastAPI:
     db_path, outputs_dir = Path(db_path), Path(outputs_dir)
     app = FastAPI(title="The Met, cleaned", docs_url="/api/docs", redoc_url=None)
-    # Local app: refuse other Host headers so a web page cannot reach it through DNS rebinding.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    # Refuse Host headers that are not local (or explicitly allowed) so a web page cannot reach it through DNS rebinding.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", *allowed_hosts])
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
 

@@ -22,6 +22,8 @@ def ready() -> bool:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--host", default="127.0.0.1", help="bind address (0.0.0.0 inside a container)")
+    parser.add_argument("--allow-host", action="append", default=[], help="extra Host header to accept, e.g. met.purya.dev")
     args = parser.parse_args()
     if not ready():
         sys.exit("outputs/met_museum.db is missing or out of date. Run:  python src/clean_pipeline.py")
@@ -29,8 +31,8 @@ def main() -> None:
 
     from webapp.app import create_app
 
-    print(f"Open http://127.0.0.1:{args.port}")
-    uvicorn.run(create_app(DB, ROOT / "outputs"), host="127.0.0.1", port=args.port)
+    print(f"Open http://{args.host}:{args.port}")
+    uvicorn.run(create_app(DB, ROOT / "outputs", tuple(args.allow_host)), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
