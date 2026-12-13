@@ -1,0 +1,7 @@
+.git
+.claude
+tests
+MetObjects.csv
+outputs/*.parquet
+__pycache__
+outputs

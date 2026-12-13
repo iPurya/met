@@ -1,0 +1,15 @@
+# Deploy behind the shared Caddy proxy: container "met-app" on the external network "web".
+services:
+  met-app:
+    build: .
+    container_name: met-app
+    restart: unless-stopped
+    volumes:
+      - ./outputs:/app/outputs   # db is writable: alert status and watch rules are saved there
+    networks:
+      - web
+
+networks:
+  web:
+    external: true
+    name: web
