@@ -15,7 +15,7 @@ from webapp import queries as Q
 
 HERE = Path(__file__).parent
 PAGES = [("/", "pipeline", "Pipeline walkthrough"), ("/dashboard", "dashboard", "Story dashboard"),
-         ("/explorer", "explorer", "Object explorer")]
+         ("/explorer", "explorer", "Object explorer"), ("/alerts", "alerts", "Alerts")]
 
 
 class StatusIn(BaseModel):

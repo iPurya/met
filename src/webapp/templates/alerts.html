@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Alerts | The Met, cleaned{% endblock %}
+{% block content %}
+<h1 class="headline">Alerts and watch rules</h1>
+<p class="lede">The pipeline raises alerts on each new snapshot. Your status changes and watch rules are saved in the
+  database and survive a rebuild.</p>
+
+<div class="banner banner-critical mt-6" id="banner" role="status" hidden></div>
+<div class="figures" id="counts"></div>
+
+<section class="section">
+  <h2 class="h2">Watch rules</h2>
+  <form id="rule-form" class="panel pad mt-3 grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <label class="field xl:col-span-2">Rule name<input class="input" name="name" required maxlength="80" placeholder="Large intake year"></label>
+    <label class="field">Watch<select class="input" name="metric" id="metric">
+      <option value="acquisitions_per_year">Acquisitions in one year</option>
+      <option value="quality_flags">Flagged records</option></select></label>
+    <label class="field">Quality flag<select class="input" name="flag" id="flag" disabled>
+      <option value="any">Any flag</option><option value="date_order_error">Begins after it ends</option>
+      <option value="made_after_acquired">Made after acquired</option><option value="artist_born_after_object">Artist born later</option>
+      <option value="bce_sign_suspect">BCE sign suspect</option><option value="accession_year_corrected">Accession year repaired</option></select></label>
+    <label class="field">Department<select class="input" name="department" id="department"><option value="">Any department</option></select></label>
+    <label class="field">Alert when above<input class="input" name="threshold" type="number" min="0" required value="5000"></label>
+    <div class="md:col-span-3 xl:col-span-6"><button class="button" type="submit">Create rule</button></div>
+  </form>
+  <div class="grid gap-3 mt-3 md:grid-cols-2" id="rules"></div>
+</section>
+
+<section class="section">
+  <h2 class="h2">Pipeline alerts</h2>
+  <form id="filters" class="flex flex-wrap gap-3 mt-3">
+    <label class="field">Type<select class="input" name="alert_type"><option value="">All</option>
+      <option value="acquisition_spike">Acquisition spike</option><option value="data_quality">Data quality</option></select></label>
+    <label class="field">Severity<select class="input" name="severity"><option value="">All</option>
+      <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+    <label class="field">Status<select class="input" name="status"><option value="">All</option>
+      <option value="open" selected>Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option></select></label>
+  </form>
+  <p class="muted mt-3 num" id="summary" aria-live="polite"></p>
+  <div class="panel scroll-x mt-2"><table class="table">
+    <thead><tr><th>Severity</th><th>What happened</th><th>Department</th><th>Year</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody id="alerts"></tbody></table></div>
+  <div class="flex items-center justify-end gap-3 mt-3">
+    <button class="button-quiet" id="prev">Previous page</button><span class="muted num" id="pager"></span>
+    <button class="button-quiet" id="next">Next page</button>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="/static/alerts.js"></script>
+{% endblock %}

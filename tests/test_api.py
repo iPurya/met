@@ -13,7 +13,7 @@ def client(small_db, tmp_path):
     return TestClient(create_app(small_db, tmp_path), base_url="http://127.0.0.1:8000")
 
 
-@pytest.mark.parametrize("path", ["/", "/dashboard", "/explorer", "/static/common.js"])
+@pytest.mark.parametrize("path", ["/", "/dashboard", "/explorer", "/alerts", "/static/common.js"])
 def test_pages_render(client, path):
     assert client.get(path).status_code == 200
 
