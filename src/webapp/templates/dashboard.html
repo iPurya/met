@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Story dashboard | The Met, cleaned{% endblock %}
+{% block title %}Story dashboard | Met Open Access, cleaned{% endblock %}
 {% block content %}
 <h1 class="headline">When things were made, and when the museum got them</h1>
 <p class="lede">Every chart is a live query. Each label says how much of the collection that chart can actually see.</p>
@@ -13,6 +13,7 @@
   <div class="panel pad">
     <h2 class="h2">Year made against year acquired</h2>
     <div class="chart" id="heatmap" style="height:540px"></div>
+    <p class="finding mt-3" id="heatmap-finding" aria-live="polite"></p>
   </div>
   <aside class="label">
     <h3 class="h3">Density of 500,000 objects</h3>
@@ -23,6 +24,8 @@
       <p>Columns are 100 years wide before 1500, 25 years to 1800, then 5 years, so antiquity and the modern era both
         stay readable. Compare colour within one of those ranges, not across them. Everything before 3000 BCE shares
         the first column. The line marks objects acquired the year they were made.</p>
+      <p>Only objects the museum owns are counted: loans and promised gifts have an accession year but were not
+        acquired.</p>
     </details>
   </aside>
 </section>
@@ -35,6 +38,7 @@
         <button class="button-quiet" data-scale="linear" aria-pressed="false">Linear scale</button></div>
     </div>
     <div class="chart" id="area" style="height:620px"></div>
+    <p class="finding mt-3" id="area-finding" aria-live="polite"></p>
   </div>
   <aside class="label">
     <h3 class="h3">Object area by department</h3>
@@ -58,6 +62,7 @@
         <button class="button-quiet" data-stack="share" aria-pressed="false">Share</button></div>
     </div>
     <div class="chart" id="stream" style="height:540px"></div>
+    <p class="finding mt-3" id="stream-finding" aria-live="polite"></p>
     <details class="mt-2"><summary class="cursor-pointer muted">Show the numbers as a table</summary>
       <div class="scroll-x" id="stream-table"></div></details>
   </div>

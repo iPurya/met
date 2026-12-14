@@ -15,7 +15,8 @@ function coverage(name, { used, total }, what) {
 function kpis(k) {
   const items = [[fmt(k.objects), "objects"], [pct(k.public_domain, k.objects), "public domain"],
     [fmt(k.highlights), "highlights"], [pct(k.with_artist, k.objects), "name an artist"],
-    [fmt(k.female_recorded), "credit a recorded woman"], [fmt(k.flagged), "carry a quality flag"]];
+    [fmt(k.female_recorded), "credit a recorded woman"], [fmt(k.flagged), "carry a quality flag"],
+    [fmt(k.not_owned), "are loans or promised gifts"]];
   $("#kpis").innerHTML = items.map(([b, s]) => `<div class="figure"><b class="num">${b}</b><span>${s}</span></div>`).join("");
 }
 
@@ -55,6 +56,46 @@ function heatmap(data) {
       line: { color: "#a9b2c0", width: 1, dash: "dot" } })),
     margin: { t: 40, r: 16, b: 76, l: 60 },
   }), PLOT_CONFIG);
+}
+
+const A4_CM2 = 623.7; /* one sheet of A4 paper, a size everyone can picture */
+
+function heatmapFinding(g, department) {
+  const where = department ? `In ${esc(department)}, the` : "The";
+  $("#heatmap-finding").innerHTML = !g ? "" : `${where} median object was made in <strong>${yearLabel(Math.round(g.median_made))}</strong>
+    and acquired in <strong>${Math.round(g.median_acquired)}</strong>: a median wait of <strong>${fmt(g.median)} years</strong>
+    (middle half ${fmt(g.q1)} to ${fmt(g.q3)} years). ${g.within_25_years < 0.01 ? "Almost nothing" : `Only <strong>${pct(g.within_25_years, 1)}</strong>`} arrived
+    within 25 years of being made: the museum mostly gathers the past rather than buying new work.`;
+}
+
+function areaFinding(department) {
+  const median = (g) => 10 ** g.values[Math.floor(g.values.length / 2)];
+  const depts = areaData.groups.filter((g) => g.department !== "(All departments)").sort((a, b) => median(a) - median(b));
+  const all = areaData.all_median;
+  const a4 = (v) => v >= A4_CM2 ? `${fmt(v / A4_CM2, 1)} A4 sheets` : `${pct(v, A4_CM2)} of an A4 sheet`;
+  let text = "";
+  if (department && depts.length) {
+    text = `In ${esc(department)} the median object covers <strong>${fmt(median(depts[0]), 1)} cm²</strong>
+      (${a4(median(depts[0]))}), against ${fmt(all)} cm² across the collection.`;
+  } else if (depts.length > 1) {
+    text = `Across the collection the median object covers <strong>${fmt(all)} cm²</strong>, ${a4(all)}. Department
+      medians run from <strong>${esc(depts[0].department)}</strong> (${fmt(median(depts[0]), 1)} cm²) to
+      <strong>${esc(depts.at(-1).department)}</strong> (${fmt(median(depts.at(-1)))} cm²).`;
+  }
+  $("#area-finding").innerHTML = text && `${text} Medians, not means: one mistyped 18-metre print sheet would move a
+    department's mean, but not its median.`;
+}
+
+function streamFinding() {
+  const { decades, series } = streamData;
+  if (!series.length) { $("#stream-finding").textContent = ""; return; }
+  const totals = decades.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0));
+  const peak = totals.indexOf(Math.max(...totals));
+  const named = series.filter((s) => s.culture !== "Other");
+  const leader = named.reduce((best, s) => (s.values[peak] > best.values[peak] ? s : best), named[0] || series[0]);
+  $("#stream-finding").innerHTML = `The busiest decade was the <strong>${decades[peak]}s</strong>, with
+    ${fmt(totals[peak])} objects that have a culture. <strong>${esc(leader.culture)}</strong> work made up
+    ${pct(leader.values[peak], totals[peak])} of it: one wave of gifts can define a decade.`;
 }
 
 function areaChart() {
@@ -159,14 +200,17 @@ async function load() {
     $("#page-error").hidden = true;
     kpis(k);
     heatmap(heat);
+    heatmapFinding(heat.gap, department);
     areaData = area;
     areaChart();
+    areaFinding(department);
     streamData = cultures;
     stream();
+    streamFinding();
     nuanceCharts(nu);
-    coverage("heatmap", heat.coverage, "have both years");
+    coverage("heatmap", heat.coverage, "are owned and have both years");
     coverage("area", area.coverage, "have a measurable area");
-    coverage("stream", cultures.coverage, "have a culture and an acquisition year");
+    coverage("stream", cultures.coverage, "are owned and have a culture and an acquisition year");
     coverage("nu-accession", { used: k.with_accession, total: k.objects }, "have an accession year");
     coverage("nu-artist", { used: k.with_artist, total: k.objects }, "credit an artist");
     coverage("nu-gender", { used: k.with_artist, total: k.objects }, "credit an artist");

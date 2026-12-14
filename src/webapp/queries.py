@@ -6,9 +6,10 @@ from storage import ALL, HEAT_EDGES
 
 FTS_SHADOW = ("_data", "_idx", "_content", "_docsize", "_config")
 FLAG_NAMES = ["date_order_error", "made_after_acquired", "artist_born_after_object", "bce_sign_suspect",
-              "accession_year_corrected"]
+              "accession_year_corrected", "date_text_conflict"]
 KPI_COLUMNS = ["objects", "with_accession", "with_begin", "with_both", "with_area", "with_culture",
-               "with_culture_year", "flagged", "public_domain", "highlights", "with_artist", "female_recorded"]
+               "with_culture_year", "flagged", "public_domain", "highlights", "with_artist", "female_recorded",
+               "not_owned", "size_from_inches"]
 
 
 def rows(con: sqlite3.Connection, sql: str, args=()) -> list:
@@ -62,7 +63,8 @@ def heatmap(con, department=None) -> dict:
     cells = rows(con, f"SELECT x_index, y_start, SUM(n) AS n FROM summary_hexbin{_where(where)} "
                       "GROUP BY x_index, y_start", args)
     totals = kpis(con, department)
-    return {"cells": cells, "edges": [None, *(int(e) for e in HEAT_EDGES[1:])],
+    gap = rows(con, "SELECT * FROM summary_gap WHERE department = ?", [department or ALL])
+    return {"cells": cells, "edges": [None, *(int(e) for e in HEAT_EDGES[1:])], "gap": gap[0] if gap else None,
             "coverage": {"used": totals["with_both"], "total": totals["objects"]}}
 
 
@@ -75,13 +77,15 @@ def area(con, department=None) -> dict:
     groups = {}
     for p in points:
         groups.setdefault(p["department"], []).append(round(p["log_area"], 4))
+    everything = groups.get(ALL)
+    all_median = 10 ** everything[len(everything) // 2] if everything else None
     if not department:
         groups.pop(ALL, None)
     out = [{"department": name, "values": values,
             "n": stats.get(name, {}).get("with_area"), "total": stats.get(name, {}).get("objects")}
            for name, values in groups.items()]
     totals = kpis(con, department)
-    return {"groups": out,
+    return {"groups": out, "all_median": all_median,
             "without_area": [n for n, s in stats.items() if not s["with_area"] and department in (None, n)],
             "coverage": {"used": totals["with_area"], "total": totals["objects"]}}
 
