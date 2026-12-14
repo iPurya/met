@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Alerts | The Met, cleaned{% endblock %}
+{% block title %}Alerts | Met Open Access, cleaned{% endblock %}
 {% block content %}
 <h1 class="headline">Alerts and watch rules</h1>
 <p class="lede">The pipeline raises alerts on each new snapshot. Your status changes and watch rules are saved in the
@@ -18,7 +18,8 @@
     <label class="field">Quality flag<select class="input" name="flag" id="flag" disabled>
       <option value="any">Any flag</option><option value="date_order_error">Begins after it ends</option>
       <option value="made_after_acquired">Made after acquired</option><option value="artist_born_after_object">Artist born later</option>
-      <option value="bce_sign_suspect">BCE sign suspect</option><option value="accession_year_corrected">Accession year repaired</option></select></label>
+      <option value="bce_sign_suspect">BCE sign suspect</option><option value="accession_year_corrected">Accession year repaired</option>
+      <option value="date_text_conflict">Date text outside range</option></select></label>
     <label class="field">Department<select class="input" name="department" id="department"><option value="">Any department</option></select></label>
     <label class="field">Alert when above<input class="input" name="threshold" type="number" min="0" required value="5000"></label>
     <div class="md:col-span-3 xl:col-span-6"><button class="button" type="submit">Create rule</button></div>

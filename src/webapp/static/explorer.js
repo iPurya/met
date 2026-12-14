@@ -2,7 +2,7 @@
 const FLAG_TEXT = {
   date_order_error: "Begins after it ends", made_after_acquired: "Made after acquired",
   artist_born_after_object: "Artist born later", bce_sign_suspect: "BCE sign suspect",
-  accession_year_corrected: "Accession year repaired",
+  accession_year_corrected: "Accession year repaired", date_text_conflict: "Date text outside range",
 };
 let filters = {};
 let page = 1;

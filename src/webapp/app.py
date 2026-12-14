@@ -26,7 +26,7 @@ class RuleIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     metric: Literal["acquisitions_per_year", "quality_flags"]
     flag: Optional[Literal["any", "date_order_error", "made_after_acquired", "artist_born_after_object",
-                           "bce_sign_suspect", "accession_year_corrected"]] = None
+                           "bce_sign_suspect", "accession_year_corrected", "date_text_conflict"]] = None
     department: Optional[str] = Field(default=None, max_length=80)
     threshold: int = Field(ge=0, le=10_000_000)
 
@@ -41,7 +41,7 @@ class RuleIn(BaseModel):
 
 def create_app(db_path: Path, outputs_dir: Path, allowed_hosts: tuple[str, ...] = ()) -> FastAPI:
     db_path, outputs_dir = Path(db_path), Path(outputs_dir)
-    app = FastAPI(title="The Met, cleaned", docs_url="/api/docs", redoc_url=None)
+    app = FastAPI(title="Met Open Access, cleaned", docs_url="/api/docs", redoc_url=None)
     # Refuse Host headers that are not local (or explicitly allowed) so a web page cannot reach it through DNS rebinding.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", *allowed_hosts])
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
