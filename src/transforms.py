@@ -3,7 +3,6 @@
 Text inputs are string Series where "" means "nothing recorded" (the loader keeps
 empty cells as "" so literal "None" / "N/A" survive).
 """
-import re
 
 import numpy as np
 import pandas as pd
@@ -20,14 +19,23 @@ CE_RE = r"A\.D\.|\bCE\b"
 NUM = r"(\d+(?:\.\d+)?)"
 _LAB = r"(?:[A-Za-z]+\.?\s*)?"
 _X = r"\s*[x×X]\s*"
-PAIR_RE = rf"{NUM}{_X}{_LAB}{NUM}(?:{_X}{_LAB}{NUM})?\s*cm\b"
+METRIC = r"\s*(cm|mm)\b"
+INCH = r"\s*(?:in\b\.?|inches\b|\")"
+PAIR_RE = rf"{NUM}{_X}{_LAB}{NUM}(?:{_X}{_LAB}{NUM})?"
+
+# Zero-width marks, soft hyphens, BOMs and C1 control bytes: invisible on screen, but they split equal strings.
+# Built from code points, not \u escapes: pandas' Arrow strings use RE2, which rejects \u in a pattern.
+INVISIBLE_RE = "[" + "".join(map(chr, [*range(0x80, 0xA0), 0xAD, *range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x2070), 0xFEFF])) + "]"
+# RE2's \s is ASCII-only, so the Unicode spaces are listed: NBSP, ogham, en to hair, narrow NBSP, math, ideographic.
+SPACE_RE = "[ \t" + "".join(map(chr, [0xA0, 0x1680, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000])) + "]+"
+# Spaces and punctuation that never change what a category means. '?' and '[ ]' are absent on purpose:
+# both mark an uncertain attribution. Unicode dashes and quotes (U+2010-201F) are included.
+SEPARATOR_RE = r"[\s!\"#$%&'()*+,\-./:;<=>@\^_`{|}~" + chr(0x2010) + "-" + chr(0x201F) + "]+"
+# An inch value as written in Dimensions: "25 3/16", "5-1/2", "13/32", ".45", "22". No digit or dot before it.
+INCH_VALUE = r"(?<![\d./])(?:\d+[ -]\d+/\d+|\d+/\d+|\d*\.\d+|\d+)"
 
 CULTURE_FORMS = {"Japan": "Japanese", "China": "Chinese", "India": "Indian", "Iran": "Iranian",
                  "Korea": "Korean", "Tibet": "Tibetan", "Nepal": "Nepalese", "Thailand": "Thai"}
-
-INVISIBLE_RE = "[" + "".join(map(chr, [*range(0x80, 0xA0), 0xAD, *range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x2070), 0xFEFF])) + "]"
-SPACE_RE = "[ \t" + "".join(map(chr, [0xA0, 0x1680, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000])) + "]+"
-SEPARATOR_RE = r"[\s!\"#$%&'()*+,\-./:;<=>@\^_`{|}~" + chr(0x2010) + "-" + chr(0x201F) + "]+"
 
 
 def normalize_linebreaks(s: pd.Series, sep: str = " ") -> pd.Series:
@@ -126,37 +134,89 @@ def bce_sign_suspect(text: pd.Series, begin: pd.Series) -> pd.Series:
     return bce_only & begin.gt(0).fillna(False).astype(bool)
 
 
-def _typo_cm(m: re.Match) -> str:
-    whole, num, den, mm = m.groups()
-    inches = float(whole or 0) + (float(num) / float(den) if num and float(den) else 0)
-    if inches and abs(float(mm) / inches - 2.54) < 0.13:  # value is really centimetres
-        return m.group(0)[:-3] + "cm)"
-    return m.group(0)
+def _inches(parts: pd.DataFrame, whole: str, num: str, den: str, plain: str) -> pd.Series:
+    """Inch value from extracted groups: whole + num/den, a bare fraction, or a decimal."""
+    f = lambda c: pd.to_numeric(parts[c], errors="coerce")
+    fraction = f(num) / f(den).where(f(den).ne(0))
+    return (f(whole).fillna(0) + fraction).where(fraction.notna(), f(plain))
 
 
-def fix_mm_typo(s: pd.Series) -> pd.Series:
-    pat = r"(?:(\d+) )?(?:(\d+)/(\d+) )?in\. ?\((\d+(?:\.\d+)?) ?mm\)"
-    hit = s.str.contains("mm)", regex=False)
+def fix_mm_typo(s: pd.Series):
+    """Check every 'X in. (Y mm)' against its own inch value and repair the two unit typos it reveals.
+
+    ratio Y / X ~ 25.4: correct millimetres, untouched.
+    ratio ~ 2.54: the metric value is centimetres labelled mm -> 'cm' (not for calibres, where the inch
+                  value itself lost its decimal point, e.g. 'Cal. 5 in. (12.6 mm)').
+    ratio ~ 254: the millimetre value lost its decimal point ('Cal. .45 in. (114 mm)') -> divided by 10.
+    Returns (fixed text, rows with a cm label fixed, rows with a decimal point restored).
+    """
+    measure = rf"((?:Cal\.\s*)?{INCH_VALUE}\s*in\.\s*\(\s*\d+(?:\.\d+)?\s*mm\))"  # one capture group
+    hit = s.str.contains("mm)", regex=False).fillna(False).astype(bool)
+    pieces = s[hit].str.split(measure, regex=True).explode().astype("str")  # text, match, text, match, ...
+    is_match = pieces.groupby(level=0).cumcount().mod(2).eq(1).to_numpy()
+    m = pieces[is_match].str.extract(
+        r"^(?P<cal>Cal\.\s*)?(?:(?P<whole>\d+)[ -](?P<num>\d+)/(?P<den>\d+)|(?P<n2>\d+)/(?P<d2>\d+)"
+        r"|(?P<plain>\d*\.\d+|\d+))\s*in\.\s*\(\s*(?P<mm>\d+(?:\.\d+)?)\s*mm\)$")
+    inches = _inches(m, "whole", "num", "den", "plain").fillna(_inches(m, "whole", "n2", "d2", "plain"))
+    mm = pd.to_numeric(m["mm"])
+    ratio = mm / inches.where(inches.gt(0))
+    cm_label = ratio.sub(2.54).abs().lt(0.13) & m["cal"].isna()
+    shifted = ratio.div(254).sub(1).abs().lt(0.05)
+    head = pieces[is_match].str.replace(r"\(\s*\d+(?:\.\d+)?\s*mm\)$", "", regex=True)
+    tenth = mm.div(10).round(2).astype("str").str.replace(r"\.0$", "", regex=True)
+    matched = pieces[is_match]
+    matched = matched.mask(cm_label, head + "(" + m["mm"] + " cm)")
+    matched = matched.mask(shifted, head + "(" + tenth + " mm)")
+    pieces[is_match] = matched
     out = s.copy()
-    out[hit] = s[hit].str.replace(pat, _typo_cm, regex=True)
-    return out
+    out[hit] = pieces.groupby(level=0).agg("".join)
+    row = lambda flag: flag.groupby(level=0).any().reindex(s.index, fill_value=False)
+    return out, row(cm_label), row(shifted)
 
 
-def _tenth(m: re.Match) -> str:
-    numbers = re.sub(NUM, lambda n: f"{float(n.group(0)) / 10:g}", m.group(1))
-    return f"{numbers}{m.group(2)}cm"
+def fractions_to_decimal(s: pd.Series) -> pd.Series:
+    """'2 1/2 x 4 1/4 in.' -> '2.5 x 4.25 in.' (also '5-1/2' and bare '13/16'). Split-explode-join, no loops."""
+    token = r"((?<![\d./])(?:\d+[ -])?\d+/\d+)"
+    pieces = s.str.split(token, regex=True).explode().astype("str")
+    is_match = pieces.groupby(level=0).cumcount().mod(2).eq(1).to_numpy()
+    m = pieces[is_match].str.extract(r"^(?:(?P<whole>\d+)[ -])?(?P<num>\d+)/(?P<den>\d+)$")
+    value = _inches(m, "whole", "num", "den", "num").round(4)
+    pieces[is_match] = value.astype("str").str.replace(r"\.0$", "", regex=True).where(value.notna(), pieces[is_match])
+    return pieces.groupby(level=0).agg("".join).reindex(s.index)
 
 
-def mm_to_cm(s: pd.Series) -> pd.Series:
-    hit = s.str.contains("mm", regex=False)
-    out = s.copy()
-    out[hit] = s[hit].str.replace(rf"((?:\d+(?:\.\d+)?{_X})*\d+(?:\.\d+)?)(\s*)mm\b", _tenth, regex=True)
-    return out
+def _measure(text: pd.Series, unit: str) -> pd.DataFrame:
+    """Height/width/depth/diameter in the units matched by `unit` (its first group, if any, is the unit word)."""
+    def first(pattern: str) -> pd.DataFrame:
+        return text.str.extract(pattern)
+
+    def axis(names: str) -> pd.DataFrame:
+        return first(rf"(?i)\b(?:{names})[^;]*?{NUM}{unit}")
+
+    def scaled(frame: pd.DataFrame, value: int) -> pd.Series:
+        number = frame[value].astype("float64")
+        if frame.shape[1] > value + 1:  # a unit group follows the number
+            number = number.where(frame[frame.shape[1] - 1].str.casefold().ne("mm"), number / 10)
+        return number
+
+    pair = first(rf"{PAIR_RE}{unit}")
+    diam = scaled(axis(r"diam\.|diameter"), 0).fillna(scaled(first(rf"(?i){NUM}{unit}\s*diam"), 0))
+    return pd.DataFrame({
+        "height_cm": scaled(pair, 0).fillna(scaled(axis(r"h\.|height"), 0)).fillna(scaled(axis(r"l\.|length"), 0)),
+        "width_cm": scaled(pair, 1).fillna(scaled(axis(r"w\.|width"), 0)),
+        "depth_cm": scaled(pair, 2).fillna(scaled(axis(r"d\.|depth"), 0)),
+        "diameter_cm": diam,
+    })
 
 
 def parse_dimensions(s: pd.Series) -> pd.DataFrame:
-    """One row per dimension part holding any cm value. `s` must be indexed by object_id."""
-    parts = mm_to_cm(s[s.ne("")]).str.split(PART_SEP, regex=False).explode().astype("str")
+    """One row per dimension part with a measurable size. `s` must be indexed by object_id.
+
+    Metric values (cm, or mm / 10) are used when the part states them. A part written only in inches
+    is converted at 2.54 cm per inch and marked unit_source='inches'. A number with no unit at all
+    ('L 5 x W 4.5 x H 1.5') has no conversion factor, so it stays missing.
+    """
+    parts = s[s.ne("")].str.split(PART_SEP, regex=False).explode().astype("str")
     parts = parts.rename_axis("object_id").reset_index(name="text")
     parts["part_index"] = parts.groupby("object_id").cumcount() + 1
     text = parts["text"]
@@ -164,31 +224,29 @@ def parse_dimensions(s: pd.Series) -> pd.DataFrame:
                         ("diameter|diam\\.", "Diam.")]:  # axis words are not component labels
         text = text.str.replace(rf"(?i)^\s*(?:{word})\s*:", short, regex=True)
     label = text.str.extract(r"^\s*([^:;]{1,60}):\s")[0].str.strip().str.lower()
+    cols = ["height_cm", "width_cm", "depth_cm", "diameter_cm"]
 
-    def axis(names: str) -> pd.Series:
-        return text.str.extract(rf"(?i)\b(?:{names})[^;]*?{NUM}\s*cm\b")[0].astype("float64")
-
-    pair = text.str.extract(PAIR_RE).astype("float64")
-    diam = axis(r"diam\.|diameter").fillna(text.str.extract(rf"(?i){NUM}\s*cm\s*diam")[0].astype("float64"))
-    out = pd.DataFrame({
-        "object_id": parts["object_id"], "part_index": parts["part_index"], "part_label": label,
-        "height_cm": pair[0].fillna(axis(r"h\.|height")).fillna(axis(r"l\.|length")),
-        "width_cm": pair[1].fillna(axis(r"w\.|width")),
-        "depth_cm": pair[2].fillna(axis(r"d\.|depth")),
-        "diameter_cm": diam,
-    })
-    return out.dropna(subset=["height_cm", "width_cm", "depth_cm", "diameter_cm"], how="all")
+    metric = _measure(text, METRIC)
+    no_metric = metric.isna().all(axis=1) & text.str.contains(r"\d\s*(?:in\b|inches\b|\")", regex=True)
+    inch = _measure(fractions_to_decimal(text[no_metric]), INCH).mul(2.54).round(2).reindex(text.index)
+    from_inches = metric.isna().all(axis=1) & inch.notna().any(axis=1)
+    sizes = metric.where(~from_inches, inch, axis=0)
+    out = pd.concat([parts[["object_id", "part_index"]].assign(part_label=label), sizes[cols]], axis=1)
+    out["unit_source"] = np.where(from_inches, "inches", "metric")
+    return out.dropna(subset=cols, how="all")
 
 
 def primary_dimensions(parts: pd.DataFrame) -> pd.DataFrame:
     """Choose one component per object: overall > sheet > image/plate > other > frame/mount."""
     cols = ["height_cm", "width_cm", "depth_cm", "diameter_cm"]
     comp = (parts.assign(label=parts["part_label"].fillna(""))
-            .groupby(["object_id", "label"], sort=False)[cols + ["part_index"]].first().reset_index())
+            .groupby(["object_id", "label"], sort=False)[cols + ["part_index", "unit_source"]].first().reset_index())
     lab = comp["label"].astype("str")
+    # An unlabelled line counts as the whole object only when it comes first. A later unlabelled line is
+    # a detail ('cut c. 2 x 1 mm within platemark') and must not beat a labelled Sheet or Plate.
+    whole = (lab.eq("") & comp["part_index"].eq(1)) | lab.eq("h x w") | lab.str.startswith("overall")
     priority = np.select(
-        [lab.str.contains(r"fram|mount|\bmat\b", regex=True),
-         lab.isin(["", "h x w"]) | lab.str.startswith("overall"),
+        [lab.str.contains(r"fram|mount|\bmat\b", regex=True), whole,
          lab.str.startswith("sheet"), lab.str.contains(r"^(?:image|plate)", regex=True)],
         [4, 0, 1, 2], default=3)
     rect = comp["height_cm"] * comp["width_cm"]
@@ -199,7 +257,7 @@ def primary_dimensions(parts: pd.DataFrame) -> pd.DataFrame:
                                     ["rectangle", "height_x_diameter", "circle"], default="none")
     comp = comp.assign(no_area=comp["area_cm2"].isna(), priority=priority)
     best = comp.sort_values(["object_id", "no_area", "priority", "part_index"]).drop_duplicates("object_id")
-    return best.set_index("object_id")[["label", *cols, "area_cm2", "area_method"]]
+    return best.set_index("object_id")[["label", *cols, "area_cm2", "area_method", "unit_source"]]
 
 
 def normalize_culture(s: pd.Series):

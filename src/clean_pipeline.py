@@ -311,7 +311,7 @@ class Pipeline:
 
     # ---------------------------------------------------------------- dimensions
     def mm_typo(self):
-        new = T.fix_mm_typo(self.df["dimensions"])
+        new, _, _ = T.fix_mm_typo(self.df["dimensions"])
         mask = new.ne(self.df["dimensions"])
         self.stats["mm_typo_rows"] = int(mask.sum())
         self.step(

@@ -59,12 +59,25 @@ def test_bce_sign_suspect_flags_positive_begin_for_bce_only_text():
 
 
 def test_mm_typo_fixed_per_measurement_and_true_mm_untouched():
-    out = T.fix_mm_typo(S("H. 25 3/16 in. (64 mm); Diam. 13/32 in. (9.9 mm)", "11/16 in. (17 mm)"))
+    out, cm, shifted = T.fix_mm_typo(S("H. 25 3/16 in. (64 mm); Diam. 13/32 in. (9.9 mm)", "11/16 in. (17 mm)"))
     assert list(out) == ["H. 25 3/16 in. (64 cm); Diam. 13/32 in. (9.9 mm)", "11/16 in. (17 mm)"]
+    assert cm.tolist() == [True, False] and shifted.tolist() == [False, False]
 
 
-def test_mm_converted_to_cm_including_pairs():
-    assert list(T.mm_to_cm(S("(22 × 189 mm)", "(9.9 mm)", "(5 cm)"))) == ["(2.2 × 18.9 cm)", "(0.99 cm)", "(5 cm)"]
+def test_calibre_decimals_are_read_and_lost_decimal_points_restored():
+    raw = S("L. 57 1/4 in. (145.4 cm); Cal. .45 in. (114 mm)",  # 0.45 in = 11.4 mm: decimal point lost
+            "Cal. .5 in. (12.7 mm)",  # correct: must not become cm (the bug in the first version)
+            "Cal. 5 in. (12.6 mm)",  # the inches lost their decimal point, the mm are right
+            "each .5 in. (13 mm)")
+    out, cm, shifted = T.fix_mm_typo(raw)
+    assert list(out) == ["L. 57 1/4 in. (145.4 cm); Cal. .45 in. (11.4 mm)", "Cal. .5 in. (12.7 mm)",
+                         "Cal. 5 in. (12.6 mm)", "each .5 in. (13 mm)"]
+    assert cm.tolist() == [False] * 4 and shifted.tolist() == [True, False, False, False]
+
+
+def test_fractions_become_decimals():
+    got = T.fractions_to_decimal(S("2 1/2 x 4 1/4 in.", "5-1/2 in.", "13/16 in.", "8 x 10 in."))
+    assert got.tolist() == ["2.5 x 4.25 in.", "5.5 in.", "0.8125 in.", "8 x 10 in."]
 
 
 def dims(*values):
@@ -77,6 +90,23 @@ def test_dimensions_labelled_pair_and_axis_lines():
     p = T.primary_dimensions(parts)
     assert (p.loc[1, "height_cm"], p.loc[1, "width_cm"], p.loc[1, "depth_cm"]) == (11.0, 3.8, 2.7)
     assert (p.loc[2, "height_cm"], p.loc[2, "diameter_cm"]) == (5.4, 12.4)
+
+
+def test_mm_values_are_scaled_to_cm():
+    p = T.primary_dimensions(dims("(22 × 189 mm)", "Diam. (9.9 mm)"))
+    assert (p.loc[1, "height_cm"], p.loc[1, "width_cm"], p.loc[2, "diameter_cm"]) == (2.2, 18.9, 0.99)
+
+
+def test_inch_only_sizes_converted_and_unitless_left_missing():
+    p = T.primary_dimensions(dims("8 x 10 in.", "Height 2 1/2 in.", "L 5 x W 4.5 x H 1.5", "H. 4 in. (10 cm)"))
+    assert (p.loc[1, "height_cm"], p.loc[1, "width_cm"], p.loc[1, "unit_source"]) == (20.32, 25.4, "inches")
+    assert p.loc[2, "height_cm"] == 6.35 and 3 not in p.index
+    assert (p.loc[4, "height_cm"], p.loc[4, "unit_source"]) == (10.0, "metric")
+
+
+def test_later_unlabelled_detail_does_not_beat_a_labelled_part():
+    p = T.primary_dimensions(dims("Plate: 3 x 2 in. (9.3 × 6.2 cm) ¦ cut c. 2 x 1 mm within platemark"))
+    assert (p.loc[1, "label"], p.loc[1, "height_cm"]) == ("plate", 9.3)
 
 
 def test_dimensions_prefers_sheet_over_mount_and_overall_over_part():
