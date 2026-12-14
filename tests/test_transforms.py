@@ -87,6 +87,28 @@ def test_dimensions_prefers_sheet_over_mount_and_overall_over_part():
     assert p.loc[1, "area_cm2"] == 150 and p.loc[2, "area_cm2"] == 100 and 3 not in p.index
 
 
+def test_invisible_characters_and_unicode_spaces_removed():
+    assert T.strip_invisible(S("shakud\x8dō", "poly\xadchrome", "a\ufeffb")).tolist() == ["shakudō", "polychrome", "ab"]
+    got = T.normalize_whitespace(S("清\u3000佚名", "(Bencharong ware for Thai market )", "Afghanistan ( Hadda)", "x\xa0y"))
+    assert got.tolist() == ["清 佚名", "(Bencharong ware for Thai market)", "Afghanistan (Hadda)", "x y"]
+
+
+def test_lost_first_letter_restored_only_with_strong_support():
+    s = S(*(["Print"] * 10), "rint", "tool", "Tool", *(["Glass"] * 3), "lass")
+    got = T.restore_truncated(s).tolist()
+    assert got[10:13] == ["Print", "tool", "Tool"] and got[-1] == "lass"  # Glass is too rare to trust
+
+
+def test_spelling_variants_merge_to_most_common_form_but_hedges_stay():
+    got = T.canonical_spelling(S("Central coast", "Central coast", "Central Coast", "Calima (Yotoco)", "Calima-Yotoco",
+                                 "China (Henan Province", "French?", "French", "French", "清 佚名", "明 丁雲鵬",
+                                 "Dynasty 12", "Dynasty 12", "Dynasty 1–2", "Nuremberg", "Nuremberg", "[Nuremberg]",
+                                 "Peru (?)", "Peru?", "Peru?"))
+    assert got.tolist() == ["Central coast"] * 3 + ["Calima (Yotoco)"] * 2 + [
+        "China (Henan Province)", "French?", "French", "French", "清 佚名", "明 丁雲鵬",
+        "Dynasty 12", "Dynasty 12", "Dynasty 1–2", "Nuremberg", "Nuremberg", "[Nuremberg]", "Peru?", "Peru?", "Peru?"]
+
+
 def test_culture_hedges_stripped_and_country_form_unified():
     clean, hedged = T.normalize_culture(S("Japan", "probably French", "British, possibly", "Greek, Attic", "Chinese (?)", ""))
     assert clean.tolist()[:5] == ["Japanese", "French", "British", "Greek", "Chinese"]

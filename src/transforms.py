@@ -25,6 +25,10 @@ PAIR_RE = rf"{NUM}{_X}{_LAB}{NUM}(?:{_X}{_LAB}{NUM})?\s*cm\b"
 CULTURE_FORMS = {"Japan": "Japanese", "China": "Chinese", "India": "Indian", "Iran": "Iranian",
                  "Korea": "Korean", "Tibet": "Tibetan", "Nepal": "Nepalese", "Thailand": "Thai"}
 
+INVISIBLE_RE = "[" + "".join(map(chr, [*range(0x80, 0xA0), 0xAD, *range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x2070), 0xFEFF])) + "]"
+SPACE_RE = "[ \t" + "".join(map(chr, [0xA0, 0x1680, *range(0x2000, 0x200B), 0x202F, 0x205F, 0x3000])) + "]+"
+SEPARATOR_RE = r"[\s!\"#$%&'()*+,\-./:;<=>@\^_`{|}~" + chr(0x2010) + "-" + chr(0x201F) + "]+"
+
 
 def normalize_linebreaks(s: pd.Series, sep: str = " ") -> pd.Series:
     s = s.str.replace(r"^[\r\n]+|[\r\n]+$", "", regex=True)
@@ -36,10 +40,52 @@ def strip_html(s: pd.Series) -> pd.Series:
     return s.str.replace(r"(?i)</?(?:i|b|em|strong|u|sup|sub|p)\s*>", "", regex=True)
 
 
+def strip_invisible(s: pd.Series) -> pd.Series:
+    return s.str.replace(INVISIBLE_RE, "", regex=True)
+
+
 def normalize_whitespace(s: pd.Series) -> pd.Series:
-    """Collapse runs of space/tab/NBSP, trim the cell and trim around every pipe."""
-    s = s.str.replace("[ \t ]+", " ", regex=True).str.strip()
+    """Collapse every Unicode space (NBSP, ideographic, narrow, em...) to one space, trim the cell,
+    trim around every pipe, and drop padding just inside parentheses."""
+    s = s.str.replace(SPACE_RE, " ", regex=True).str.strip()
+    s = s.str.replace("( ", "(", regex=False).str.replace(" )", ")", regex=False)
     return s.str.replace(r" ?\| ?", "|", regex=True)
+
+
+def restore_truncated(s: pd.Series, min_support: int = 5) -> pd.Series:
+    """Restore a lost first capital letter ('rint' -> 'Print') when the full form is a common value.
+
+    Only lowercase-initial values with no capitalised twin are candidates ('tool' stays, 'Tool' exists),
+    and the full form must be at least `min_support` times more common than the stub.
+    """
+    counts = s[s.ne("")].value_counts()
+    values = counts.index.to_series(index=counts.index).astype("str")
+    capital = values.str.slice(0, 1).str.upper() + values.str.slice(1)
+    stub = values.str.match(r"^[a-z]") & ~capital.isin(values)
+    full = counts[values.str.match(r"^[A-Z]") & counts.ge(min_support)]
+    by_tail = pd.Series(full.index, index=full.index.str.slice(1))
+    by_tail = by_tail[~by_tail.index.duplicated()]  # value_counts order: the most common full form wins
+    target = values[stub].map(by_tail).dropna()
+    support = counts.reindex(target.to_numpy()).to_numpy() >= min_support * counts[target.index].to_numpy()
+    target = target[support]
+    return s.map(target).fillna(s).astype(s.dtype)
+
+
+def canonical_spelling(s: pd.Series) -> pd.Series:
+    """Collapse spelling variants of one category to its most common written form.
+
+    Variants share a key: case-folded, with every run of spaces and punctuation reduced to one space.
+    '?' and square brackets are kept, because both mark an uncertain attribution ('[Nuremberg]'), so a hedged
+    value never merges with a certain one. An unclosed '(' is closed first.
+    """
+    s = s.where(s.str.count(r"\(").le(s.str.count(r"\)")), s + ")")
+    counts = s[s.ne("")].value_counts()
+    values = counts.index.to_series(index=counts.index).astype("str")
+    # Punctuation becomes a space instead of vanishing, so 'Dynasty 1–2' never collides with 'Dynasty 12'.
+    key = (values.str.casefold().str.replace(SEPARATOR_RE, " ", regex=True)
+           .str.strip().str.replace(" ?", "?", regex=False))
+    canon = values.groupby(key.to_numpy(), sort=False).transform("first")  # first = most common spelling
+    return s.map(canon).fillna(s).astype(s.dtype)
 
 
 def drop_year_segments(s: pd.Series, year_re: str) -> pd.Series:
