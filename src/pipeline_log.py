@@ -1,10 +1,23 @@
 """Structured step logger: writes outputs/pipeline_log.json after every cleaning step."""
+import inspect
 import json
+import re
+import textwrap
 from pathlib import Path
 
 import pandas as pd
 
 MAX_CHARS = 3000
+
+
+def code_snippet(method, helpers) -> str:
+    """The step's own logic (everything before its self.step(...) call) plus the transforms it calls."""
+    source = textwrap.dedent(inspect.getsource(method))
+    logic = source.split("self.step(")[0].rstrip()
+    names = dict.fromkeys(re.findall(r"\bT\.(\w+)", logic))  # ordered, unique
+    used = [textwrap.dedent(inspect.getsource(getattr(helpers, n))).rstrip() for n in names
+            if inspect.isfunction(getattr(helpers, n, None))]
+    return "\n\n".join([*used, logic])
 
 
 def _clip(value):
@@ -35,7 +48,7 @@ class StepLogger:
         self.path, self.raw, self.entries = path, raw, []
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    def run(self, df, *, name, problem, cause, nuance, funcs, mask, columns, fix,
+    def run(self, df, *, name, problem, cause, impact, nuance, funcs, mask, columns, fix, code="",
             after_columns=None, prefer=None, before_fn=None, after_fn=None):
         """Sample 3 affected rows, apply `fix()` (mutates df), sample the same rows again, persist."""
         mask = mask.fillna(False).astype(bool)
@@ -50,8 +63,8 @@ class StepLogger:
         after = [{"object_id": i, "values": v} for i, v in zip(ids, values)]
         entry = {
             "step_number": len(self.entries) + 1, "step_name": name, "problem_description": problem,
-            "cause": cause, "nuance_explanation": nuance, "pandas_functions_used": funcs,
-            "rows_affected": int(mask.sum()), "before_samples": before, "after_samples": after,
+            "cause": cause, "impact": impact, "nuance_explanation": nuance, "pandas_functions_used": funcs,
+            "code_snippet": code, "rows_affected": int(mask.sum()), "before_samples": before, "after_samples": after,
         }
         self.entries.append(entry)
         self.path.write_text(json.dumps(self.entries, ensure_ascii=False, indent=2,

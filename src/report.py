@@ -17,7 +17,16 @@ def write_report(path: Path, entries: list, stats: dict) -> None:
         f"{s['rows']:,} rows × {s['clean_columns']} typed columns out. No rows are dropped and nothing is imputed. "
         f"The raw file is only read (SHA-256 `{s['raw_sha256'][:16]}…`, unchanged after the run).",
         "",
-        "## The 5 major nuance decisions",
+        "## Data source",
+        "",
+        "The Metropolitan Museum of Art Open Access CSV (<https://github.com/metmuseum/openaccess>, CC0), the "
+        "snapshot of 14 December 2026. The repository has no data dictionary (its issue #43 asks for one), so field "
+        "meanings come from the Met's Collection API documentation (<https://metmuseum.github.io/>). Where that "
+        "documentation and the data disagree, the steps below say which one the pipeline trusts and why. Several "
+        "problems handled here were also reported by other users on the repository's issue tracker (#3, #10, #16, "
+        "#62). The cleaned copy is modified data and is not endorsed by the museum.",
+        "",
+        "## The major nuance decisions",
         "",
         f"1. **No `dropna()`.** {s['dropna_survivors']:,} of {s['rows']:,} rows are complete in every raw column. "
         "Missingness is structural by department (see `department_sparsity` in the database), so fields are "
@@ -34,15 +43,37 @@ def write_report(path: Path, entries: list, stats: dict) -> None:
         f"5. **One object can have several sizes.** Parts are kept separately in `dimensions`; the headline size "
         f"prefers Overall, then Sheet, then Image/Plate, and Frame/Mount last. {s['multi_part_objects']:,} objects "
         "have more than one measured part, so \"first number wins\" would often measure a mount or a lid.",
+        f"6. **A unit is evidence; a missing unit is not.** {s['from_inches']:,} inch-only sizes are converted at "
+        f"2.54 cm per inch and marked. {s['unitless']:,} sizes with no unit at all are left missing, because the same "
+        "number could be inches or centimetres.",
+        f"7. **Owned is not the same as catalogued.** {s['loans']:,} loans and {s['promised']:,} promised gifts are "
+        "kept but excluded from every acquisition chart.",
+        f"8. **The numeric date range is a search range.** {s['date_padded']:,} exact-year objects are widened by "
+        f"about five years on purpose; only the {s['date_text_conflict']:,} whose text year falls outside the range "
+        "are flagged.",
         "",
         "## Known limits",
         "",
         "- `Constituent ID` has lost its delimiter in multi-artist rows, so it is dropped. Artists are keyed on "
         "ULAN URL, then Wikidata URL, then name plus begin year; namesakes without authority URLs may merge.",
-        f"- {s['cm_missing']:,} objects with dimension text yield no cm value (unavailable, inches only, or a "
-        "format the parser does not cover).",
-        "- Flags (date order, BCE sign) mark suspect values; they are not auto-corrected.",
+        f"- {s['cm_missing']:,} objects with dimension text still yield no size (\"unavailable\", no unit, feet "
+        "only, weight only, or a format the parser does not cover).",
+        "- Flags (date order, BCE sign, date text outside its range) mark suspect values; they are not auto-corrected.",
         "- Alerts run in batch on a snapshot; there is no live feed.",
+        "",
+        "## Fixes we tried and rejected",
+        "",
+        "- **A statistical 'implausible size' flag.** Areas more than three interquartile ranges from their "
+        "department's median (log scale) caught one real error, a print sheet typed as 18 x 24 metres (object "
+        "334438), but also 4-metre photographic installations, video walls and a 6 mm portrait miniature, which are "
+        "real. At four ranges it caught nothing. A flag that is wrong 18 times out of 19 would mislead, so it was "
+        "dropped; the dashboard uses medians and quantiles, which that one bad value cannot move.",
+        "- **'The plate cannot be bigger than the sheet'.** 300 prints break this rule, but it is not an error: an "
+        "impression trimmed inside its platemark has a smaller sheet than plate, and catalogue text says so ('cut "
+        "within the platemark'). The sheet stays the object's size.",
+        "- **Merging spelling variants by deleting punctuation.** It turned 'Dynasty 1–2' into 'Dynasty 12' and "
+        "'[Nuremberg]' (an uncertain attribution) into 'Nuremberg'. Punctuation now becomes a space, and '?' and "
+        "brackets are kept.",
         "",
         "## Alerts raised",
         "",
@@ -57,9 +88,18 @@ def write_report(path: Path, entries: list, stats: dict) -> None:
             "",
             f"- **Issue:** {e['problem_description']}",
             f"- **Cause:** {e['cause']}",
+            f"- **What it would break:** {e['impact']}",
             f"- **Nuance:** {e['nuance_explanation']}",
             f"- **Vectorized fix:** {', '.join(f'`{f}`' for f in e['pandas_functions_used'])}",
             f"- **Rows affected:** {e['rows_affected']:,}",
+            "",
+            "<details><summary>Code</summary>",
+            "",
+            "```python",
+            e["code_snippet"],
+            "```",
+            "",
+            "</details>",
             "",
             *[_sample(b, a) for b, a in zip(e["before_samples"], e["after_samples"])],
             "",
