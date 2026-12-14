@@ -13,7 +13,8 @@ HEAT_EDGES = np.concatenate([[-10**7], np.arange(-3000, 1500, 100), np.arange(15
                              np.arange(1800, 2031, 5)])
 ACQ_BIN = 5
 FLAGS = ["date_order_error", "made_after_acquired", "artist_born_after_object", "bce_sign_suspect",
-         "accession_year_corrected"]
+         "accession_year_corrected", "date_text_conflict"]
+OWNED = "ownership = 'owned'"  # acquisition charts count what the museum owns, not loans or promised gifts
 
 
 def write_parquet(df: pd.DataFrame, path: Path) -> None:
@@ -95,10 +96,12 @@ def build_summaries(con: sqlite3.Connection) -> None:
             COUNT(*) AS objects,
             COUNT(accession_year) AS with_accession,
             COUNT(object_begin_date) AS with_begin,
-            SUM(object_begin_date IS NOT NULL AND accession_year IS NOT NULL) AS with_both,
+            SUM(object_begin_date IS NOT NULL AND accession_year IS NOT NULL AND ownership = 'owned') AS with_both,
             SUM(COALESCE(area_cm2, 0) > 0) AS with_area,
             COUNT(culture_primary) AS with_culture,
-            SUM(culture_primary IS NOT NULL AND accession_year IS NOT NULL) AS with_culture_year,
+            SUM(culture_primary IS NOT NULL AND accession_year IS NOT NULL AND ownership = 'owned') AS with_culture_year,
+            SUM(ownership <> 'owned') AS not_owned,
+            SUM(size_unit_source = 'inches') AS size_from_inches,
             SUM(quality_flag_count > 0) AS flagged,
             SUM(is_public_domain) AS public_domain,
             SUM(is_highlight) AS highlights,
@@ -107,7 +110,7 @@ def build_summaries(con: sqlite3.Connection) -> None:
         FROM objects GROUP BY department""")
 
     both = pd.read_sql("SELECT department, object_begin_date AS made, accession_year AS acquired FROM objects "
-                       "WHERE object_begin_date IS NOT NULL AND accession_year IS NOT NULL", con)
+                       f"WHERE object_begin_date IS NOT NULL AND accession_year IS NOT NULL AND {OWNED}", con)
     both["x_index"] = np.clip(np.searchsorted(HEAT_EDGES, both["made"], side="right") - 1, 0, len(HEAT_EDGES) - 2)
     both["y_start"] = both["acquired"] // ACQ_BIN * ACQ_BIN
     heat = both.groupby(["department", "x_index", "y_start"]).size().rename("n").reset_index()
@@ -115,6 +118,16 @@ def build_summaries(con: sqlite3.Connection) -> None:
     heat.loc[heat["x_index"].eq(0), "x_start"] = pd.NA
     heat["x_end"] = HEAT_EDGES[heat["x_index"] + 1]
     _save(con, "summary_hexbin", heat)
+
+    # How long after it was made did an object reach the museum? Quartiles per department, for the story text.
+    gap = pd.concat([both, both.assign(department=ALL)]).assign(gap=lambda d: d["acquired"] - d["made"])
+    gap = gap[gap["gap"].ge(0)]  # a negative gap is the made_after_acquired flag, not a waiting time
+    grouped = gap.groupby("department")
+    gaps = grouped["gap"].quantile([0.25, 0.5, 0.75]).unstack().rename(columns={0.25: "q1", 0.5: "median", 0.75: "q3"})
+    gaps = gaps.join(grouped["gap"].size().rename("n")).join(grouped["made"].median().rename("median_made"))
+    gaps = gaps.join(grouped["acquired"].median().rename("median_acquired"))
+    gaps = gaps.join(gap["gap"].le(25).groupby(gap["department"]).mean().rename("within_25_years"))
+    _save(con, "summary_gap", gaps.reset_index())
 
     area = pd.read_sql("SELECT department, area_cm2 FROM objects WHERE area_cm2 > 0", con)
     area["log_area"] = np.log10(area["area_cm2"])
@@ -126,14 +139,14 @@ def build_summaries(con: sqlite3.Connection) -> None:
     con.execute("""
         CREATE TABLE summary_culture_decade AS
         SELECT department, accession_year / 10 * 10 AS decade, culture_primary AS culture, COUNT(*) AS n
-        FROM objects WHERE culture_primary IS NOT NULL AND accession_year IS NOT NULL
+        FROM objects WHERE culture_primary IS NOT NULL AND accession_year IS NOT NULL AND ownership = 'owned'
         GROUP BY department, decade, culture""")
     con.execute("""
         CREATE TABLE summary_cultures AS SELECT culture_primary AS culture, COUNT(*) AS n
         FROM objects WHERE culture_primary IS NOT NULL GROUP BY culture_primary""")
     con.execute("""
         CREATE TABLE summary_acquisitions AS SELECT department, accession_year AS year, COUNT(*) AS n
-        FROM objects WHERE accession_year IS NOT NULL GROUP BY department, accession_year""")
+        FROM objects WHERE accession_year IS NOT NULL AND ownership = 'owned' GROUP BY department, accession_year""")
     measures = {**{flag: flag for flag in FLAGS}, "any": "quality_flag_count > 0"}
     union = " UNION ALL ".join(
         f"SELECT department, '{name}' AS flag, SUM({expr}) AS n FROM objects GROUP BY department HAVING SUM({expr}) > 0"
@@ -144,7 +157,7 @@ def build_summaries(con: sqlite3.Connection) -> None:
                         ("summary_department_area", "department, q"), ("summary_culture_decade", "department"),
                         ("summary_cultures", "n"), ("summary_acquisitions", "department, year"),
                         ("summary_acquisitions", "n"), ("summary_quality", "flag, n"),
-                        ("summary_nuances", "nuance, department")]:
+                        ("summary_nuances", "nuance, department"), ("summary_gap", "department")]:
         con.execute(f"CREATE INDEX ix_{table}_{spec.replace(', ', '_')} ON {table} ({spec})")
 
     # Keyword search over titles and artist names (prefix matching, accent-insensitive).

@@ -32,6 +32,18 @@ def test_area_quantiles_and_culture_decades(small_db):
                           "order by 1") == [(1910, "Japanese", 1), (2020, "French", 1)]
 
 
+def test_acquisition_summaries_count_only_owned_objects(tmp_path):
+    from storage import write_database
+    tables = make_tables()
+    tables["objects"].loc[2, "ownership"] = "loan"  # the scarab, acquired 1889, becomes a loan
+    path = tmp_path / "loan.db"
+    write_database(path, tables)
+    assert rows(path, "select count(*) from summary_hexbin where department='Egypt'") == [(0,)]
+    assert rows(path, "select count(*) from summary_culture_decade where department='Egypt'") == [(0,)]
+    assert rows(path, "select not_owned, with_both from summary_kpis where department='Egypt'") == [(2, 0)]
+    assert rows(path, "select n, median from summary_gap where department='Arms'") == [(2, 42.5)]
+
+
 def test_keyword_index_covers_title_and_artist(small_db):
     q = "select rowid from object_search where object_search match ?"
     assert rows(small_db, q, '"masam"*') == [(1,)] and rows(small_db, q, '"scarab"*') == [(3,)]

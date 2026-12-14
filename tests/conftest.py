@@ -38,6 +38,9 @@ def make_tables() -> dict:
         "artist_born_after_object": [False] * 4,
         "bce_sign_suspect": [False] * 4,
         "accession_year_corrected": [False, True, False, False],
+        "date_text_conflict": [False] * 4,
+        "ownership": pd.array(["owned", "owned", "owned", "loan"], dtype="str"),
+        "size_unit_source": pd.array(["metric", n, "inches", n], dtype="str"),
     })
     artists = pd.DataFrame({"artist_id": [1], "artist_display_name": pd.array(["Masamune"], dtype="str"),
                             "gender_recorded": pd.array(["Not recorded"], dtype="str")})
