@@ -260,6 +260,27 @@ def primary_dimensions(parts: pd.DataFrame) -> pd.DataFrame:
     return best.set_index("object_id")[["label", *cols, "area_cm2", "area_method", "unit_source"]]
 
 
+def ownership(credit_line: pd.Series, object_number: pd.Series) -> pd.Series:
+    """owned / loan / promised_gift, read from the Credit Line and the 'L.' loan number prefix.
+
+    'Courtesy of ...' is not a loan: it thanks whoever allowed an export or a purchase.
+    """
+    text = credit_line.fillna("")
+    loan = text.str.contains(r"(?i)^loan\b|\blent by\b", regex=True) | object_number.fillna("").str.startswith("L.")
+    promised = text.str.contains(r"(?i)\bpromised gift\b", regex=True)
+    return pd.Series(np.select([loan, promised], ["loan", "promised_gift"], default="owned"),
+                     index=credit_line.index, dtype="str")
+
+
+def date_text_conflict(text: pd.Series, begin: pd.Series, end: pd.Series) -> pd.Series:
+    """True when Object Date is one exact year that lies outside [begin, end].
+
+    The Met pads an exact year by a few years for search (1808 -> 1803-1813); that is not a conflict.
+    """
+    year = pd.to_numeric(text.where(text.str.fullmatch(r"\d{4}").fillna(False)), errors="coerce")
+    return (year.lt(begin) | year.gt(end)).fillna(False).astype(bool)
+
+
 def normalize_culture(s: pd.Series):
     """Return (primary culture without hedge words, hedged flag)."""
     hedge = r"(?i)\?|\b(?:probably|possibly|presumably)\b"

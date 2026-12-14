@@ -139,6 +139,19 @@ def test_spelling_variants_merge_to_most_common_form_but_hedges_stay():
         "Dynasty 12", "Dynasty 12", "Dynasty 1–2", "Nuremberg", "Nuremberg", "[Nuremberg]", "Peru?", "Peru?", "Peru?"]
 
 
+def test_ownership_reads_loans_and_promised_gifts():
+    got = T.ownership(S("Loan, lent by the US Government, 1934", "Promised gift of Y", "Partial and Promised Gift of Z",
+                        "Courtesy of the Department of Antiquities of Jordan, Purchase, 1978", "Gift, 1990"),
+                      S("1.2", "2.3", "3.4", "1978.1", "L.2001.1"))
+    assert got.tolist() == ["loan", "promised_gift", "promised_gift", "owned", "loan"]
+
+
+def test_exact_year_text_outside_range_is_a_conflict_but_padding_is_not():
+    got = T.date_text_conflict(S("1808", "1927", "ca. 1800", ""), pd.Series([1803, 1929, 1700, None], dtype="Int32"),
+                               pd.Series([1813, 1929, 1900, None], dtype="Int32"))
+    assert got.tolist() == [False, True, False, False]
+
+
 def test_culture_hedges_stripped_and_country_form_unified():
     clean, hedged = T.normalize_culture(S("Japan", "probably French", "British, possibly", "Greek, Attic", "Chinese (?)", ""))
     assert clean.tolist()[:5] == ["Japanese", "French", "British", "Greek", "Chinese"]
