@@ -4,12 +4,14 @@
     "step_name": "BOM-safe load and literal 'None' / 'N/A' preservation",
     "problem_description": "The header starts with a UTF-8 byte-order mark, and default read_csv turns the literal text 'None' and 'N/A' into NaN.",
     "cause": "The export adds a BOM; pandas treats those strings as missing-value markers by default.",
+    "impact": "A default read_csv would silently erase 147 real titles reading 'None' and 2 'N/A' values, and without utf-8-sig the first column is named '\\ufeffObject Number', so df['Object Number'] raises KeyError.",
     "nuance_explanation": "'None' is a real catalogue title here. Loading with keep_default_na=False keeps what was written; true blanks are converted to missing later, explicitly.",
     "pandas_functions_used": [
       "read_csv(encoding='utf-8-sig', keep_default_na=False, low_memory=False)",
       "rename",
       "isin"
     ],
+    "code_snippet": "def load_and_preserve_literals(self):\n    df = self.df\n    cols = {\"Title\": \"title\", \"Dimensions\": \"dimensions\", \"Credit Line\": \"credit_line\"}\n    naive = pd.read_csv(RAW, usecols=list(cols), low_memory=False).rename(columns=cols)\n    lost = pd.DataFrame({c: naive[c].isna() & df[c].isin([\"None\", \"N/A\"]) for c in cols.values()})",
     "rows_affected": 149,
     "before_samples": [
       {
@@ -84,10 +86,13 @@
     "step_name": "Embedded line breaks normalized (part boundaries kept)",
     "problem_description": "Cells contain CR/LF inside quoted fields, which breaks line-based tools and display.",
     "cause": "Free-text fields were typed as multi-line entries in the collection system.",
+    "impact": "The file has 140,663 line breaks inside cells, so a line-based reader sees 644,377 lines for 503,713 records. People on the dataset's GitHub (issues #3 and #10) reported 'truncated lines' and 'an odd number of quotes' for this reason.",
     "nuance_explanation": "In Dimensions a line break separates physical parts (Overall, Lid, Mount). It becomes '¦' so the boundary survives for parsing; elsewhere it becomes a space.",
     "pandas_functions_used": [
-      "Series.str.replace"
+      "Series.str.replace",
+      "Series.str.count"
     ],
+    "code_snippet": "def normalize_linebreaks(s: pd.Series, sep: str = \" \") -> pd.Series:\n    s = s.str.replace(r\"^[\\r\\n]+|[\\r\\n]+$\", \"\", regex=True)\n    return s.str.replace(r\"[ \\t]*[\\r\\n]+[ \\t]*\", sep, regex=True)\n\ndef linebreaks(self):\n    new, changed = self.transform_text(\n        lambda s, c: T.normalize_linebreaks(s, T.PART_SEP if c == \"dimensions\" else \" \"), self.text_columns())\n    extra = sum(int(self.df[c].str.count(\"\\n\").sum()) for c in self.text_columns())",
     "rows_affected": 101731,
     "before_samples": [
       {
@@ -162,10 +167,12 @@
     "step_name": "HTML tags stripped",
     "problem_description": "Italics markup such as <i>Wakizashi</i> is stored inside text fields.",
     "cause": "Web-formatted text was copied into the catalogue export.",
+    "impact": "'Sword (<i>Wakizashi</i>)' and 'Sword (Wakizashi)' count as two object types; removing the tags merges 36 object names, and a search for 'Wakizashi' now matches.",
     "nuance_explanation": "Only known formatting tags are removed, so a literal '<' or '>' in a measurement is not eaten.",
     "pandas_functions_used": [
       "Series.str.replace"
     ],
+    "code_snippet": "def strip_html(s: pd.Series) -> pd.Series:\n    s = s.str.replace(r\"(?i)<br\\s*/?>\", \" \", regex=True)\n    return s.str.replace(r\"(?i)</?(?:i|b|em|strong|u|sup|sub|p)\\s*>\", \"\", regex=True)\n\ndef html(self):\n    new, changed = self.transform_text(lambda s, c: T.strip_html(s), self.text_columns())\n    names_before, names_after = self.df[\"object_name\"].nunique(), new[\"object_name\"].nunique()",
     "rows_affected": 719,
     "before_samples": [
       {
@@ -237,27 +244,126 @@
   },
   {
     "step_number": 4,
-    "step_name": "Fixed-width padding and whitespace-only cells normalized",
-    "problem_description": "Artist years are padded to 10 characters ('1794      ') and many cells hold only a space.",
-    "cause": "Fixed-width fields in the source system were concatenated without trimming.",
-    "nuance_explanation": "A single space counts as non-null in pandas, which overstates completeness. Trimming happens around each pipe so artist positions stay aligned.",
+    "step_name": "Invisible and control characters removed",
+    "problem_description": "Some cells hold characters that do not show on screen: a C1 control byte inside 'shakud\\x8dō', soft hyphens ('poly\\xadchrome'), left-to-right marks and a stray BOM in a title.",
+    "cause": "Text pasted from other systems carried encoding debris and typesetting marks.",
+    "impact": "Two values that look identical do not compare equal, so 'copper-gold alloy (shakudō)' splits into two media and a search for 'polychrome' misses a record. 41 objects were affected.",
+    "nuance_explanation": "Only characters with no visible form are removed (code points U+0080-009F, U+00AD, U+200B-200F, U+202A-202E, U+2060-206F, U+FEFF). Arabic, Chinese and accented letters are untouched.",
+    "pandas_functions_used": [
+      "Series.str.replace"
+    ],
+    "code_snippet": "def strip_invisible(s: pd.Series) -> pd.Series:\n    return s.str.replace(INVISIBLE_RE, \"\", regex=True)\n\ndef invisible(self):\n    new, changed = self.transform_text(lambda s, c: T.strip_invisible(s), self.text_columns())",
+    "rows_affected": 41,
+    "before_samples": [
+      {
+        "object_id": 26103,
+        "values": {
+          "medium": "Copper-silver alloy (shibuichi), gold, copper-gold alloy (shakudō)",
+          "title": "Set of Sword Fittings (Mitokoromono)",
+          "artist_display_bio": ""
+        },
+        "raw": {
+          "medium": "Copper-silver alloy (shibuichi), gold, copper-gold alloy (shakudō)",
+          "title": "Set of Sword Fittings (Mitokoromono)",
+          "artist_display_bio": ""
+        }
+      },
+      {
+        "object_id": 29672,
+        "values": {
+          "medium": "Gold, copper-gold alloy (shakudō)",
+          "title": "Pair of Sword-Grip Ornaments (Menuki)",
+          "artist_display_bio": ""
+        },
+        "raw": {
+          "medium": "Gold, copper-gold alloy (shakudō)",
+          "title": "Pair of Sword-Grip Ornaments (Menuki)",
+          "artist_display_bio": ""
+        }
+      },
+      {
+        "object_id": 29674,
+        "values": {
+          "medium": "Copper, copper-gold alloy (shakudō), copper-silver alloy (shibuichi), gold, silver",
+          "title": "Hair Dressing Tool (Kogai)",
+          "artist_display_bio": ""
+        },
+        "raw": {
+          "medium": "Copper, copper-gold alloy (shakudō), copper-silver alloy (shibuichi), gold, silver",
+          "title": "Hair Dressing Tool (Kogai)",
+          "artist_display_bio": ""
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 26103,
+        "values": {
+          "medium": "Copper-silver alloy (shibuichi), gold, copper-gold alloy (shakudō)",
+          "title": "Set of Sword Fittings (Mitokoromono)",
+          "artist_display_bio": ""
+        }
+      },
+      {
+        "object_id": 29672,
+        "values": {
+          "medium": "Gold, copper-gold alloy (shakudō)",
+          "title": "Pair of Sword-Grip Ornaments (Menuki)",
+          "artist_display_bio": ""
+        }
+      },
+      {
+        "object_id": 29674,
+        "values": {
+          "medium": "Copper, copper-gold alloy (shakudō), copper-silver alloy (shibuichi), gold, silver",
+          "title": "Hair Dressing Tool (Kogai)",
+          "artist_display_bio": ""
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 5,
+    "step_name": "Padding, Unicode spaces and whitespace-only cells normalized",
+    "problem_description": "Artist years are padded to 10 characters ('1794      '), many cells hold only a space, Chinese titles use the ideographic space U+3000, and some values have a space before ')'.",
+    "cause": "Fixed-width fields were concatenated without trimming, and text came from several keyboards.",
+    "impact": "A single space counts as filled: artist_suffix looks 60.3% complete but is 2.5%. The space in 'Thai market )' split 69 Bencharong porcelain records into two groups (43 + 26), a typo also reported on the dataset's GitHub (issue #62).",
+    "nuance_explanation": "pandas' Arrow strings use the RE2 engine, whose \\s only matches ASCII spaces, so the Unicode spaces are listed explicitly. Trimming happens around each pipe so artist positions stay aligned.",
     "pandas_functions_used": [
       "Series.str.replace",
       "Series.str.strip"
     ],
-    "rows_affected": 316549,
+    "code_snippet": "def normalize_whitespace(s: pd.Series) -> pd.Series:\n    \"\"\"Collapse every Unicode space (NBSP, ideographic, narrow, em...) to one space, trim the cell,\n    trim around every pipe, and drop padding just inside parentheses.\"\"\"\n    s = s.str.replace(SPACE_RE, \" \", regex=True).str.strip()\n    s = s.str.replace(\"( \", \"(\", regex=False).str.replace(\" )\", \")\", regex=False)\n    return s.str.replace(r\" ?\\| ?\", \"|\", regex=True)\n\ndef whitespace(self):\n    new, changed = self.transform_text(lambda s, c: T.normalize_whitespace(s), self.text_columns())\n    suffix_before = self.df[\"artist_suffix\"].ne(\"\").mean() * 100\n    suffix_after = new[\"artist_suffix\"].str.contains(r\"[^|]\", regex=True).mean() * 100  # pipes alone are empty\n    bencharong = \"Porcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market\"\n    variants = (self.df[\"medium\"].str.startswith(bencharong).sum(),\n                self.df[\"medium\"].eq(bencharong + \")\").sum())",
+    "rows_affected": 317992,
     "before_samples": [
+      {
+        "object_id": 45878,
+        "values": {
+          "artist_begin_date": "",
+          "artist_end_date": "",
+          "artist_suffix": "",
+          "medium": "Porcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market )"
+        },
+        "raw": {
+          "artist_begin_date": "",
+          "artist_end_date": "",
+          "artist_suffix": "",
+          "medium": "Porcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market )"
+        }
+      },
       {
         "object_id": 1,
         "values": {
           "artist_begin_date": "1794      ",
           "artist_end_date": "1869      ",
-          "artist_suffix": " "
+          "artist_suffix": " ",
+          "medium": "Gold"
         },
         "raw": {
           "artist_begin_date": "1794      ",
           "artist_end_date": "1869      ",
-          "artist_suffix": " "
+          "artist_suffix": " ",
+          "medium": "Gold"
         }
       },
       {
@@ -265,35 +371,34 @@
         "values": {
           "artist_begin_date": "1785      ",
           "artist_end_date": "1844      ",
-          "artist_suffix": " "
+          "artist_suffix": " ",
+          "medium": "Gold"
         },
         "raw": {
           "artist_begin_date": "1785      ",
           "artist_end_date": "1844      ",
-          "artist_suffix": " "
-        }
-      },
-      {
-        "object_id": 10,
-        "values": {
-          "artist_begin_date": "1867      ",
-          "artist_end_date": "1917      ",
-          "artist_suffix": " "
-        },
-        "raw": {
-          "artist_begin_date": "1867      ",
-          "artist_end_date": "1917      ",
-          "artist_suffix": " "
+          "artist_suffix": " ",
+          "medium": "Gold"
         }
       }
     ],
     "after_samples": [
       {
+        "object_id": 45878,
+        "values": {
+          "artist_begin_date": "",
+          "artist_end_date": "",
+          "artist_suffix": "",
+          "medium": "Porcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market)"
+        }
+      },
+      {
         "object_id": 1,
         "values": {
           "artist_begin_date": "1794",
           "artist_end_date": "1869",
-          "artist_suffix": ""
+          "artist_suffix": "",
+          "medium": "Gold"
         }
       },
       {
@@ -301,29 +406,101 @@
         "values": {
           "artist_begin_date": "1785",
           "artist_end_date": "1844",
-          "artist_suffix": ""
-        }
-      },
-      {
-        "object_id": 10,
-        "values": {
-          "artist_begin_date": "1867",
-          "artist_end_date": "1917",
-          "artist_suffix": ""
+          "artist_suffix": "",
+          "medium": "Gold"
         }
       }
     ]
   },
   {
-    "step_number": 5,
+    "step_number": 6,
+    "step_name": "Lost first letters restored ('rint' -> 'Print', 'lass' -> 'Glass')",
+    "problem_description": "A few Medium and Object Name values are missing their first capital letter.",
+    "cause": "A copy-and-paste or form-field error cut the first character.",
+    "impact": "'rint' (1 object) and 'Print' (111,692) are different object types to groupby, so the stub becomes its own category in every chart.",
+    "nuance_explanation": "A value is restored only if it starts lowercase, has no capitalised twin ('tool' stays, 'Tool' exists, so it is a case variant, not a cut), and the full form is at least five times as common. Titles are not touched: a title can legitimately start lowercase.",
+    "pandas_functions_used": [
+      "Series.value_counts",
+      "Series.str.slice",
+      "Series.isin",
+      "Series.map"
+    ],
+    "code_snippet": "def restore_truncated(s: pd.Series, min_support: int = 5) -> pd.Series:\n    \"\"\"Restore a lost first capital letter ('rint' -> 'Print') when the full form is a common value.\n\n    Only lowercase-initial values with no capitalised twin are candidates ('tool' stays, 'Tool' exists),\n    and the full form must be at least `min_support` times more common than the stub.\n    \"\"\"\n    counts = s[s.ne(\"\")].value_counts()\n    values = counts.index.to_series(index=counts.index).astype(\"str\")\n    capital = values.str.slice(0, 1).str.upper() + values.str.slice(1)\n    stub = values.str.match(r\"^[a-z]\") & ~capital.isin(values)\n    full = counts[values.str.match(r\"^[A-Z]\") & counts.ge(min_support)]\n    by_tail = pd.Series(full.index, index=full.index.str.slice(1))\n    by_tail = by_tail[~by_tail.index.duplicated()]  # value_counts order: the most common full form wins\n    target = values[stub].map(by_tail).dropna()\n    support = counts.reindex(target.to_numpy()).to_numpy() >= min_support * counts[target.index].to_numpy()\n    target = target[support]\n    return s.map(target).fillna(s).astype(s.dtype)\n\ndef truncated(self):\n    cols = [\"medium\", \"object_name\"]\n    new, changed = self.transform_text(lambda s, c: T.restore_truncated(s), cols)\n    print_stub = self.df[\"object_name\"].eq(\"rint\").sum()",
+    "rows_affected": 9,
+    "before_samples": [
+      {
+        "object_id": 14274,
+        "values": {
+          "medium": "lass",
+          "object_name": "Wine glass"
+        },
+        "raw": {
+          "medium": "lass",
+          "object_name": "Wine glass"
+        }
+      },
+      {
+        "object_id": 46198,
+        "values": {
+          "medium": "orcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market)",
+          "object_name": "Covered bowl"
+        },
+        "raw": {
+          "medium": "orcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market)",
+          "object_name": "Covered bowl"
+        }
+      },
+      {
+        "object_id": 47560,
+        "values": {
+          "medium": "orcelain with turquoise glaze (Jingdezhen ware)",
+          "object_name": "Figure"
+        },
+        "raw": {
+          "medium": "orcelain with turquoise glaze (Jingdezhen ware)",
+          "object_name": "Figure"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 14274,
+        "values": {
+          "medium": "Glass",
+          "object_name": "Wine glass",
+          "first_letter_restored": true
+        }
+      },
+      {
+        "object_id": 46198,
+        "values": {
+          "medium": "Porcelain painted in overglaze polychrome enamels (Bencharong ware for Thai market)",
+          "object_name": "Covered bowl",
+          "first_letter_restored": true
+        }
+      },
+      {
+        "object_id": 47560,
+        "values": {
+          "medium": "Porcelain with turquoise glaze (Jingdezhen ware)",
+          "object_name": "Figure",
+          "first_letter_restored": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 7,
     "step_name": "Artist End Date 9999 sentinel removed",
     "problem_description": "9999 is used for living artists and unknown death dates.",
     "cause": "A sentinel stands in for an open-ended date range.",
+    "impact": "The mean artist end year is 2,315 with 9999 kept and 1,820 without it: every lifespan or 'active until' statistic would be off by centuries.",
     "nuance_explanation": "Averaging 9999 would wreck lifespans. The value becomes empty, the pipe stays, and has_open_ended_artist records that the range was open.",
     "pandas_functions_used": [
       "Series.str.replace",
       "Series.ne"
     ],
+    "code_snippet": "def drop_year_segments(s: pd.Series, year_re: str) -> pd.Series:\n    \"\"\"Blank whole pipe segments that are a matching year, keeping every pipe in place.\"\"\"\n    doubled = s.str.replace(\"|\", \"||\", regex=False)  # gives each segment its own delimiters\n    doubled = doubled.str.replace(rf\"(^|\\|)(?:{year_re})(?:-\\d\\d-\\d\\d)?(\\||$)\", r\"\\1\\2\", regex=True)\n    return doubled.str.replace(\"||\", \"|\", regex=False)\n\ndef artist_open_end(self):\n    new = T.drop_year_segments(self.df[\"artist_end_date\"], T.OPEN_YEAR)\n    mask = new.ne(self.df[\"artist_end_date\"])\n    mean_before = pipe_years(self.df[\"artist_end_date\"]).mean()\n    mean_after = pipe_years(new).mean()",
     "rows_affected": 21377,
     "before_samples": [
       {
@@ -388,15 +565,17 @@
     ]
   },
   {
-    "step_number": 6,
+    "step_number": 8,
     "step_name": "Future and zero artist-year placeholders removed",
     "problem_description": "Artist years such as 2050, 2099, 2999 and 0 are not real dates.",
     "cause": "Placeholder years entered for firms and artists with unknown end dates.",
+    "impact": "After the 9999 fix the latest artist end year is still 3,000; 1,768 credits claim a death after 2026, and a birth year of 0 would place a 19th-century firm in antiquity.",
     "nuance_explanation": "These are not caught by a 9999-only rule. Anything after 2026 cannot be an observed life date.",
     "pandas_functions_used": [
       "Series.str.replace",
       "DataFrame.any"
     ],
+    "code_snippet": "def drop_year_segments(s: pd.Series, year_re: str) -> pd.Series:\n    \"\"\"Blank whole pipe segments that are a matching year, keeping every pipe in place.\"\"\"\n    doubled = s.str.replace(\"|\", \"||\", regex=False)  # gives each segment its own delimiters\n    doubled = doubled.str.replace(rf\"(^|\\|)(?:{year_re})(?:-\\d\\d-\\d\\d)?(\\||$)\", r\"\\1\\2\", regex=True)\n    return doubled.str.replace(\"||\", \"|\", regex=False)\n\ndef artist_placeholders(self):\n    new, changed = self.transform_text(\n        lambda s, c: T.drop_year_segments(T.drop_year_segments(s, T.FUTURE_YEAR), T.ZERO_YEAR),\n        [\"artist_begin_date\", \"artist_end_date\"])\n    end = pipe_years(self.df[\"artist_end_date\"])",
     "rows_affected": 1668,
     "before_samples": [
       {
@@ -467,10 +646,11 @@
     ]
   },
   {
-    "step_number": 7,
+    "step_number": 9,
     "step_name": "Year 0 sentinel separated from real BCE/CE years",
     "problem_description": "0 marks 'unknown', values like 5000 and 9999 mark 'open', yet negative years are real BCE dates.",
     "cause": "Numeric year fields must be filled, so unknowns were given numbers.",
+    "impact": "1,236 objects begin in year 0, so every timeline shows a false spike at the BCE/CE boundary; the latest begin year, 5,000, would stretch the axis 3,000 years into the future.",
     "nuance_explanation": "Negative years are kept. 0 survives only when the other bound and the date text show a real BCE/CE boundary ('1st century CE' = 0-99). fillna(0) would do the opposite of this.",
     "pandas_functions_used": [
       "to_numeric",
@@ -478,6 +658,7 @@
       "Series.mask",
       "astype('Int32')"
     ],
+    "code_snippet": "def clean_object_years(begin: pd.Series, end: pd.Series, text: pd.Series) -> pd.DataFrame:\n    \"\"\"Year 0 is kept only as a real BCE/CE boundary; negatives are kept; >=2100 is a sentinel.\"\"\"\n    b, e = _number(begin), _number(end)\n    era = text.str.contains(rf\"{BCE_RE}|{CE_RE}|century\", regex=True)\n    real_b0 = (b.eq(0) & e.gt(0)).fillna(False).astype(bool) & era\n    real_e0 = (e.eq(0) & b.lt(0)).fillna(False).astype(bool) & era\n    bad_b = ((b.eq(0).fillna(False) & ~real_b0) | b.ge(2100).fillna(False)).astype(bool)\n    bad_e = ((e.eq(0).fillna(False) & ~real_e0) | e.ge(2100).fillna(False)).astype(bool)\n    return pd.DataFrame({\"begin\": b.mask(bad_b).astype(\"Int32\"), \"end\": e.mask(bad_e).astype(\"Int32\"),\n                         \"zero_boundary\": real_b0 | real_e0, \"sentinel\": bad_b | bad_e})\n\ndef object_years(self):\n    df = self.df\n    r = T.clean_object_years(df[\"object_begin_date\"], df[\"object_end_date\"], df[\"object_date\"])\n    self.stats.update(year_sentinel_rows=int(r[\"sentinel\"].sum()), zero_boundary_rows=int(r[\"zero_boundary\"].sum()))\n    begin = pd.to_numeric(df[\"object_begin_date\"], errors=\"coerce\")",
     "rows_affected": 1138,
     "before_samples": [
       {
@@ -548,15 +729,17 @@
     ]
   },
   {
-    "step_number": 8,
+    "step_number": 10,
     "step_name": "BCE sign errors flagged",
     "problem_description": "The text says BCE only, but the numeric begin year is positive.",
     "cause": "Manual entry dropped the minus sign, or the text mixes two eras.",
+    "impact": "11 objects that the text dates BCE plot in the CE era instead: 'ca. 600 BCE' is stored as 600, twelve centuries from where it belongs.",
     "nuance_explanation": "Flagged, not flipped: some entries legitimately combine eras ('3rd century BCE or 14th century?').",
     "pandas_functions_used": [
       "Series.str.contains",
       "Series.gt"
     ],
+    "code_snippet": "def bce_sign_suspect(text: pd.Series, begin: pd.Series) -> pd.Series:\n    bce_only = text.str.contains(BCE_RE, regex=True) & ~text.str.contains(CE_RE, regex=True)\n    return bce_only & begin.gt(0).fillna(False).astype(bool)\n\ndef bce_sign(self):\n    mask = T.bce_sign_suspect(self.df[\"object_date\"], self.df[\"object_begin_date\"])",
     "rows_affected": 11,
     "before_samples": [
       {
@@ -627,15 +810,17 @@
     ]
   },
   {
-    "step_number": 9,
+    "step_number": 11,
     "step_name": "Free-text Object Date classified by precision",
     "problem_description": "Object Date holds tens of thousands of formats: ca., centuries, ranges, '?', n.d.",
     "cause": "Art-historical dating is deliberately imprecise.",
+    "impact": "Only 26% of dated objects have an exact year. Plotting begin year alone turns '19th century' (25% of objects are century-level) into a fake point in 1800.",
     "nuance_explanation": "The text is kept as written. A precision class lets charts separate exact years from century-wide estimates instead of treating both as points.",
     "pandas_functions_used": [
       "Series.str.contains",
       "np.select"
     ],
+    "code_snippet": "def date_precision(s: pd.Series) -> pd.Series:\n    has = lambda p: s.str.contains(p, regex=True).to_numpy(bool)\n    out = np.select(\n        [has(r\"(?i)^n\\. ?d\\.?$|unknown|undated|date uncertain\"), has(r\"\\?\"), has(r\"(?i)\\bca\\.|circa\"),\n         has(r\"^\\d{4}$\"), has(r\"(?i)century\"), has(r\"\\d\\s*[–—-]\\s*\\d\")],\n        [\"unknown\", \"uncertain\", \"circa\", \"exact_year\", \"century\", \"range\"], default=\"other\")\n    return pd.Series(out, index=s.index, dtype=\"str\").mask(s.eq(\"\"))\n\ndef date_text(self):\n    precision = T.date_precision(self.df[\"object_date\"])\n    share = precision.value_counts(normalize=True).mul(100)",
     "rows_affected": 491001,
     "before_samples": [
       {
@@ -691,16 +876,104 @@
     ]
   },
   {
-    "step_number": 10,
+    "step_number": 12,
+    "step_name": "Exact-year text cross-checked against the numeric range",
+    "problem_description": "Object Date says one year ('1927') but Object Begin/End Date say something else (1929-1929).",
+    "cause": "The text and the numbers are typed separately, and the numbers are also widened for search.",
+    "impact": "63 objects have a text year outside their own numeric range, so the chart and the label on the same object disagree.",
+    "nuance_explanation": "4,162 more objects differ but are not errors: the Met widens an exact year by about five years for search (1808 becomes 1803-1813), mostly in Drawings and Prints. Only a text year outside the range is flagged; neither value is overwritten.",
+    "pandas_functions_used": [
+      "Series.str.fullmatch",
+      "to_numeric",
+      "Series.lt",
+      "Series.gt"
+    ],
+    "code_snippet": "def date_text_conflict(text: pd.Series, begin: pd.Series, end: pd.Series) -> pd.Series:\n    \"\"\"True when Object Date is one exact year that lies outside [begin, end].\n\n    The Met pads an exact year by a few years for search (1808 -> 1803-1813); that is not a conflict.\n    \"\"\"\n    year = pd.to_numeric(text.where(text.str.fullmatch(r\"\\d{4}\").fillna(False)), errors=\"coerce\")\n    return (year.lt(begin) | year.gt(end)).fillna(False).astype(bool)\n\ndef date_text_range(self):\n    df = self.df\n    conflict = T.date_text_conflict(df[\"object_date\"], df[\"object_begin_date\"], df[\"object_end_date\"])\n    exact = df[\"object_date\"].str.fullmatch(r\"\\d{4}\")\n    year = pd.to_numeric(df[\"object_date\"].where(exact), errors=\"coerce\")\n    padded = (exact & ~conflict & (year.ne(df[\"object_begin_date\"]) | year.ne(df[\"object_end_date\"]))).fillna(False)\n    self.stats.update(date_padded=int(padded.sum()), date_text_conflict=int(conflict.sum()))",
+    "rows_affected": 63,
+    "before_samples": [
+      {
+        "object_id": 11709,
+        "values": {
+          "object_date": "1778",
+          "object_begin_date": 1772,
+          "object_end_date": 1775
+        },
+        "raw": {
+          "object_date": "1778",
+          "object_begin_date": "1772",
+          "object_end_date": "1775"
+        }
+      },
+      {
+        "object_id": 32188,
+        "values": {
+          "object_date": "1845",
+          "object_begin_date": 1601,
+          "object_end_date": 1700
+        },
+        "raw": {
+          "object_date": "1845",
+          "object_begin_date": "1601",
+          "object_end_date": "1700"
+        }
+      },
+      {
+        "object_id": 32532,
+        "values": {
+          "object_date": "1740",
+          "object_begin_date": 1785,
+          "object_end_date": 1785
+        },
+        "raw": {
+          "object_date": "1740",
+          "object_begin_date": "1785",
+          "object_end_date": "1785"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 11709,
+        "values": {
+          "object_date": "1778",
+          "object_begin_date": 1772,
+          "object_end_date": 1775,
+          "date_text_conflict": true
+        }
+      },
+      {
+        "object_id": 32188,
+        "values": {
+          "object_date": "1845",
+          "object_begin_date": 1601,
+          "object_end_date": 1700,
+          "date_text_conflict": true
+        }
+      },
+      {
+        "object_id": 32532,
+        "values": {
+          "object_date": "1740",
+          "object_begin_date": 1785,
+          "object_end_date": 1785,
+          "date_text_conflict": true
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 13,
     "step_name": "AccessionYear parsed to a nullable integer",
     "problem_description": "The column mixes years, full dates (YYYY-MM-DD) and blanks, giving mixed types on load.",
     "cause": "Different entry conventions in one field.",
+    "impact": "astype(int) fails on the 114 full dates and on blanks, and as text '2005' and '2005-02-15' are two different years in every group-by.",
     "nuance_explanation": "A nullable Int16 keeps unknown years missing rather than 0 or a float like 1979.0.",
     "pandas_functions_used": [
       "Series.str.extract",
       "to_numeric",
       "astype('Int16')"
     ],
+    "code_snippet": "def accession_format(self):\n    s = self.df[\"accession_year\"]\n    year = pd.to_numeric(s.str.extract(r\"^(\\d{4})\")[0], errors=\"coerce\").astype(\"Float64\").astype(\"Int16\")\n    full_date = s.str.contains(r\"^\\d{4}-\\d\\d-\\d\\d\", regex=True)",
     "rows_affected": 114,
     "before_samples": [
       {
@@ -753,15 +1026,17 @@
     ]
   },
   {
-    "step_number": 11,
+    "step_number": 14,
     "step_name": "AccessionYear autofill error repaired",
     "problem_description": "Objects numbered 2024.626.x carry accession years climbing from 2027 to 2056.",
     "cause": "Looks like a spreadsheet fill-down: one year per row from 2027 to 2055, then 194 rows all reading 2056.",
+    "impact": "223 objects would plot as acquired in 30 years that have not happened yet, and the single year 2056 would show 194 acquisitions.",
     "nuance_explanation": "The Object Number prefix and Credit Line both say 2024, so the year is restored, not dropped. accession_year_corrected keeps the change auditable.",
     "pandas_functions_used": [
       "Series.str.extract",
       "Series.mask"
     ],
+    "code_snippet": "def fix_accession_year(acc: pd.Series, object_number: pd.Series, max_year: int):\n    \"\"\"Future AccessionYear is replaced by the year prefix of the Object Number.\"\"\"\n    year = _number(acc.str.extract(r\"^(\\d{4})\")[0])\n    prefix = _number(object_number.str.extract(r\"^(\\d{4})\\.\")[0])\n    fixed = (year.gt(max_year) & prefix.le(max_year)).fillna(False).astype(bool)\n    year = year.mask(fixed, prefix)\n    year = year.mask(year.gt(max_year).fillna(False).astype(bool))\n    return year.astype(\"Int16\"), fixed\n\ndef accession_autofill(self):\n    text = self.df[\"accession_year\"].astype(\"str\").fillna(\"\")\n    year, fixed = T.fix_accession_year(text, self.df[\"object_number\"], CURRENT_YEAR)\n    self.stats[\"autofill_rows\"] = int(fixed.sum())\n    self.autofill_mask = fixed\n    top = self.df.loc[fixed, \"accession_year\"].value_counts()",
     "rows_affected": 223,
     "before_samples": [
       {
@@ -832,15 +1107,17 @@
     ]
   },
   {
-    "step_number": 12,
+    "step_number": 15,
     "step_name": "Credit Line year cross-checked against AccessionYear",
     "problem_description": "The year printed in the Credit Line often differs from AccessionYear.",
     "cause": "A credit line records the year of the gift, bequest or fund, which can precede accession.",
-    "nuance_explanation": "Not an error to overwrite: Object Number years side with AccessionYear. The difference is flagged and both values are kept.",
+    "impact": "Trusting the Credit Line would move 39,746 objects to another acquisition year, and the Object Number contradicts that move in 97.3% of the cases it can check.",
+    "nuance_explanation": "The Met's API documentation says the credit line holds 'the year the object was acquired', so a match is expected. The data disagrees for 8% of objects, and the Object Number, an independent third source, sides with AccessionYear. Both values are kept and the difference is flagged.",
     "pandas_functions_used": [
       "Series.str.extract",
       "Series.ne"
     ],
+    "code_snippet": "def credit_line(self):\n    df = self.df\n    cy = pd.to_numeric(df[\"credit_line\"].str.extract(r\"^.*\\b(18[7-9]\\d|19\\d\\d|20[0-2]\\d)\\b\")[0], errors=\"coerce\")\n    cy = cy.astype(\"Float64\").astype(\"Int16\")\n    differs = (df[\"accession_year\"].ne(cy)).fillna(False).astype(bool)\n    prefix = df[\"object_number\"].str.extract(r\"^(\\d{2,4})\\.\")[0]\n    number = pd.to_numeric(prefix, errors=\"coerce\").astype(\"Float64\")\n    number = number.mask((prefix.str.len().eq(2)).fillna(False),\n                         number + np.where(number.ge(70).fillna(False), 1800, 1900))\n    checkable = differs & number.between(1870, CURRENT_YEAR).fillna(False).astype(bool)\n    backs = (number.eq(df[\"accession_year\"])).fillna(False)[checkable].mean()\n    self.stats.update(credit_mismatch=int(differs.sum()), objnum_backs_accession_pct=round(float(backs) * 100, 1))",
     "rows_affected": 39746,
     "before_samples": [
       {
@@ -911,16 +1188,97 @@
     ]
   },
   {
-    "step_number": 13,
+    "step_number": 16,
+    "step_name": "Loans and promised gifts separated from owned objects",
+    "problem_description": "Some records are not owned by the Met: 'Lent by the United States Government' or 'Promised gift of ...'. Yet they carry an AccessionYear like any purchase.",
+    "cause": "The catalogue holds everything the museum manages, not only what it owns.",
+    "impact": "95 loans and 131 promised gifts would be counted as acquisitions; 84 government loans alone sit in 1934.",
+    "nuance_explanation": "Wording is the evidence: 'Loan', 'Lent by' or an 'L.' object number is a loan; 'Promised gift' (also 'Partial and Promised Gift') is not yet fully owned. 'Courtesy of the Department of Antiquities of Jordan, Purchase' is a purchase: 'courtesy' thanks whoever allowed it. Nothing is removed; acquisition charts use ownership = 'owned'.",
+    "pandas_functions_used": [
+      "Series.str.contains",
+      "Series.str.startswith",
+      "np.select"
+    ],
+    "code_snippet": "def ownership(credit_line: pd.Series, object_number: pd.Series) -> pd.Series:\n    \"\"\"owned / loan / promised_gift, read from the Credit Line and the 'L.' loan number prefix.\n\n    'Courtesy of ...' is not a loan: it thanks whoever allowed an export or a purchase.\n    \"\"\"\n    text = credit_line.fillna(\"\")\n    loan = text.str.contains(r\"(?i)^loan\\b|\\blent by\\b\", regex=True) | object_number.fillna(\"\").str.startswith(\"L.\")\n    promised = text.str.contains(r\"(?i)\\bpromised gift\\b\", regex=True)\n    return pd.Series(np.select([loan, promised], [\"loan\", \"promised_gift\"], default=\"owned\"),\n                     index=credit_line.index, dtype=\"str\")\n\ndef ownership(self):\n    df = self.df\n    owner = T.ownership(df[\"credit_line\"], df[\"object_number\"])\n    counts = owner.value_counts()\n    pwap = df[\"credit_line\"].str.contains(\"Public Works of Art Project\", regex=False) & owner.eq(\"loan\")\n    self.stats.update(loans=int(counts.get(\"loan\", 0)), promised=int(counts.get(\"promised_gift\", 0)))",
+    "rows_affected": 226,
+    "before_samples": [
+      {
+        "object_id": 5872,
+        "values": {
+          "credit_line": "Partial and Promised Gift of The Estate of Esther and Samuel Schwartz, Paterson, N.J., 2020",
+          "object_number": "2020.364.1",
+          "accession_year": 2020
+        },
+        "raw": {
+          "credit_line": "Partial and Promised Gift of The Estate of Esther and Samuel Schwartz, Paterson, N.J., 2020",
+          "object_number": "2020.364.1",
+          "accession_year": "2020"
+        }
+      },
+      {
+        "object_id": 8787,
+        "values": {
+          "credit_line": "Partial and Promised Gift of The Estate of Esther and Samuel Schwartz, Paterson, N.J., 2022",
+          "object_number": "2022.407",
+          "accession_year": 2022
+        },
+        "raw": {
+          "credit_line": "Partial and Promised Gift of The Estate of Esther and Samuel Schwartz, Paterson, N.J., 2022",
+          "object_number": "2022.407",
+          "accession_year": "2022"
+        }
+      },
+      {
+        "object_id": 17491,
+        "values": {
+          "credit_line": "Partial and Promised Gift of Margot Johnson and Bogdan Lenkiewicz, 2002 (2002.396.1a–e)",
+          "object_number": "2002.396.1a–e",
+          "accession_year": 2002
+        },
+        "raw": {
+          "credit_line": "Partial and Promised Gift of Margot Johnson and Bogdan Lenkiewicz, 2002 (2002.396.1a–e)",
+          "object_number": "2002.396.1a–e",
+          "accession_year": "2002"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 5872,
+        "values": {
+          "credit_line": "Partial and Promised Gift of The Estate of Esther and Samuel Schwartz, Paterson, N.J., 2020",
+          "ownership": "promised_gift"
+        }
+      },
+      {
+        "object_id": 8787,
+        "values": {
+          "credit_line": "Partial and Promised Gift of The Estate of Esther and Samuel Schwartz, Paterson, N.J., 2022",
+          "ownership": "promised_gift"
+        }
+      },
+      {
+        "object_id": 17491,
+        "values": {
+          "credit_line": "Partial and Promised Gift of Margot Johnson and Bogdan Lenkiewicz, 2002 (2002.396.1a–e)",
+          "ownership": "promised_gift"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 17,
     "step_name": "Cross-column date conflicts flagged (Begin > End and others)",
     "problem_description": "Some objects begin after they end, were made after being acquired, or predate their first artist's birth.",
-    "cause": "Entry errors, BCE ranges typed in the wrong order, and firms listed by founding year.",
+    "cause": "Entry errors, BCE ranges typed in the wrong order, and firms listed by founding year (the API documentation calls Artist Begin Date 'the year the artist was born', even for companies).",
+    "impact": "121 objects have a negative duration, which breaks any 'how long did it take' calculation; 257 were 'made after they were acquired'.",
     "nuance_explanation": "Silently swapping or deleting would hide the problem. Each conflict is a flag that feeds alerts.",
     "pandas_functions_used": [
       "Series.gt",
       "Series.str.extract",
       "DataFrame.any"
     ],
+    "code_snippet": "def date_conflicts(self):\n    df = self.df\n    as_bool = lambda s: s.fillna(False).astype(bool)\n    birth = pd.to_numeric(df[\"artist_begin_date\"].str.extract(r\"^(-?\\d{3,4})\")[0], errors=\"coerce\").astype(\"Float64\")\n    flags = {\n        \"date_order_error\": as_bool(df[\"object_begin_date\"].gt(df[\"object_end_date\"])),\n        \"made_after_acquired\": as_bool(df[\"object_begin_date\"].gt(df[\"accession_year\"])),\n        \"artist_born_after_object\": as_bool(birth.gt(df[\"object_end_date\"])),\n    }",
     "rows_affected": 1553,
     "before_samples": [
       {
@@ -1003,10 +1361,11 @@
     ]
   },
   {
-    "step_number": 14,
+    "step_number": 18,
     "step_name": "Multi-artist pipes aligned into one row per artist; broken Constituent ID dropped",
     "problem_description": "Twelve artist columns are pipe-delimited in parallel, while Constituent ID lost its delimiter ('16254216254').",
     "cause": "A one-to-many relationship was flattened into single cells.",
+    "impact": "104,648 objects name several artists in one cell, so a group-by on artist counts 'Louis C. Tiffany|Tiffany Studios' as a third artist. The Constituent ID that should link them reads '16254216254': two IDs glued together with no way to tell where one ends.",
     "nuance_explanation": "All twelve columns are exploded together so position N stays the same artist. Dropping empty segments would shift roles and genders onto the wrong person.",
     "pandas_functions_used": [
       "Series.str.split",
@@ -1014,6 +1373,7 @@
       "DataFrame.explode",
       "groupby().cumcount"
     ],
+    "code_snippet": "def explode_artists(df: pd.DataFrame, cols: list) -> pd.DataFrame:\n    \"\"\"Long table, one row per (object, artist position). cols[0] is the display name.\"\"\"\n    sub = df[df[cols[0]].ne(\"\")]\n    pipes = pd.DataFrame({c: sub[c].str.count(r\"\\|\") for c in cols})\n    bad = pipes.ne(pipes[cols[0]], axis=0).any(axis=1)\n    if bad.any():\n        raise ValueError(f\"{int(bad.sum())} rows have misaligned artist pipes, e.g. object_id \"\n                         f\"{sub.loc[bad, 'object_id'].head(3).tolist()}\")\n    lists = {c: sub[c].str.split(\"|\", regex=False) for c in cols}\n    long = pd.DataFrame({\"object_id\": sub[\"object_id\"], **lists}).explode(cols, ignore_index=True)\n    long = long.astype({c: \"str\" for c in cols})\n    long.insert(1, \"position\", long.groupby(\"object_id\").cumcount() + 1)\n    return long\n\ndef artists(self):\n    df = self.df\n    pipes = df[\"artist_display_name\"].str.count(r\"\\|\")\n    multi = pipes.gt(0)\n    long = T.explode_artists(df, ARTIST_COLS)  # raises if any row is misaligned\n    self.tables[\"artist_long\"] = long\n    count = (pipes + 1).where(df[\"artist_display_name\"].ne(\"\"), 0).astype(\"int16\")\n\n    def after(idx):\n        ids = df.loc[idx, \"object_id\"].tolist()\n        hit = long[long[\"object_id\"].isin(ids)]\n        text = (hit[\"position\"].astype(\"str\") + \". \" + hit[\"artist_display_name\"] + \" [\" + hit[\"artist_role\"] + \"]\")\n        joined = text.groupby(hit[\"object_id\"]).agg(\"; \".join)\n        return [{\"artists\": joined[i], \"constituent_id\": \"dropped\"} for i in ids]\n\n    def fix():\n        df[\"artist_count\"] = count\n        df.pop(\"constituent_id\")",
     "rows_affected": 104648,
     "before_samples": [
       {
@@ -1081,10 +1441,11 @@
     ]
   },
   {
-    "step_number": 15,
+    "step_number": 19,
     "step_name": "Artist gender recoded as recorded / not recorded",
     "problem_description": "The only gender value anywhere is 'Female'; blank means male OR unknown.",
-    "cause": "The museum records gender only for women.",
+    "cause": "The museum records gender only for women; its API documentation says the field 'currently contains female designations only'.",
+    "impact": "Filling blanks with 'Male' would report 97% of artist credits as men, including workshops, factories and 'Anonymous', with no evidence for any of them.",
     "nuance_explanation": "Filling blanks with 'Male' would fabricate data for most artists. No gender ratio is derivable.",
     "pandas_functions_used": [
       "Series.where",
@@ -1093,6 +1454,7 @@
       "Series.str.contains",
       "np.where"
     ],
+    "code_snippet": "def gender_labels(long: pd.DataFrame) -> pd.Series:\n    \"\"\"'Female' / 'Not recorded' per artist, re-joined with pipes in position order (indexed by object_id).\"\"\"\n    label = long[\"artist_gender\"].where(long[\"artist_gender\"].eq(\"Female\"), \"Not recorded\")\n    return label.groupby(long[\"object_id\"], sort=False).agg(\"|\".join)\n\ndef gender(self):\n    df = self.df\n    has_artist = df[\"artist_display_name\"].ne(\"\")\n    long = self.tables[\"artist_long\"]\n    labelled = df[\"object_id\"].map(T.gender_labels(long)).fillna(\"\").astype(\"str\")\n    female = df[\"artist_gender\"].str.contains(\"Female\", regex=False)\n    missing = has_artist & ~female\n    self.stats.update(female_objects=int(female.sum()), no_female_artist_objects=int(missing.sum()))\n    long[\"gender_recorded\"] = np.where(long[\"artist_gender\"].eq(\"Female\"), \"Female\", \"Not recorded\")\n    male_share = long[\"gender_recorded\"].ne(\"Female\").mean() * 100",
     "rows_affected": 288314,
     "before_samples": [
       {
@@ -1154,35 +1516,22 @@
     ]
   },
   {
-    "step_number": 16,
-    "step_name": "Centimetre values mislabelled 'mm' corrected",
-    "problem_description": "Entries such as '25 3/16 in. (64 mm)' are off by a factor of ten.",
-    "cause": "Unit typo: the metric value is in centimetres.",
-    "nuance_explanation": "Each measurement is tested against its own inch value (ratio ≈ 2.54), because the same cell can also hold true millimetre values such as chain-link diameters.",
+    "step_number": 20,
+    "step_name": "Metric unit typos repaired by checking each value against its own inches",
+    "problem_description": "Some metric values do not match the inch value printed next to them: '25 3/16 in. (64 mm)' should be 64 cm, and 'Cal. .45 in. (114 mm)' should be 11.4 mm.",
+    "cause": "Two typing errors: the unit 'cm' was typed as 'mm', or the decimal point of a millimetre value was dropped.",
+    "impact": "4 objects have a size ten times too small (area a hundred times too small), and 6 firearm calibres are ten times too large.",
+    "nuance_explanation": "The ratio metric / inches decides: about 25.4 is a correct millimetre value and is left alone; about 2.54 means centimetres; about 254 means a lost decimal point. A first version of this step read '.45 in.' as 45 inches and wrongly turned correct calibres into centimetres, so the inch value is now parsed with its decimal point. A calibre with ratio 2.54 ('Cal. 5 in. (12.6 mm)') lost the decimal point in its inches, not its unit, so it is left alone.",
     "pandas_functions_used": [
-      "Series.str.contains",
-      "Series.str.replace(repl=callable)"
+      "Series.str.split(regex with group)",
+      "Series.explode",
+      "Series.str.extract",
+      "Series.mask",
+      "groupby().agg(''.join)"
     ],
-    "rows_affected": 14,
+    "code_snippet": "def fix_mm_typo(s: pd.Series):\n    \"\"\"Check every 'X in. (Y mm)' against its own inch value and repair the two unit typos it reveals.\n\n    ratio Y / X ~ 25.4: correct millimetres, untouched.\n    ratio ~ 2.54: the metric value is centimetres labelled mm -> 'cm' (not for calibres, where the inch\n                  value itself lost its decimal point, e.g. 'Cal. 5 in. (12.6 mm)').\n    ratio ~ 254: the millimetre value lost its decimal point ('Cal. .45 in. (114 mm)') -> divided by 10.\n    Returns (fixed text, rows with a cm label fixed, rows with a decimal point restored).\n    \"\"\"\n    measure = rf\"((?:Cal\\.\\s*)?{INCH_VALUE}\\s*in\\.\\s*\\(\\s*\\d+(?:\\.\\d+)?\\s*mm\\))\"  # one capture group\n    hit = s.str.contains(\"mm)\", regex=False).fillna(False).astype(bool)\n    pieces = s[hit].str.split(measure, regex=True).explode().astype(\"str\")  # text, match, text, match, ...\n    is_match = pieces.groupby(level=0).cumcount().mod(2).eq(1).to_numpy()\n    m = pieces[is_match].str.extract(\n        r\"^(?P<cal>Cal\\.\\s*)?(?:(?P<whole>\\d+)[ -](?P<num>\\d+)/(?P<den>\\d+)|(?P<n2>\\d+)/(?P<d2>\\d+)\"\n        r\"|(?P<plain>\\d*\\.\\d+|\\d+))\\s*in\\.\\s*\\(\\s*(?P<mm>\\d+(?:\\.\\d+)?)\\s*mm\\)$\")\n    inches = _inches(m, \"whole\", \"num\", \"den\", \"plain\").fillna(_inches(m, \"whole\", \"n2\", \"d2\", \"plain\"))\n    mm = pd.to_numeric(m[\"mm\"])\n    ratio = mm / inches.where(inches.gt(0))\n    cm_label = ratio.sub(2.54).abs().lt(0.13) & m[\"cal\"].isna()\n    shifted = ratio.div(254).sub(1).abs().lt(0.05)\n    head = pieces[is_match].str.replace(r\"\\(\\s*\\d+(?:\\.\\d+)?\\s*mm\\)$\", \"\", regex=True)\n    tenth = mm.div(10).round(2).astype(\"str\").str.replace(r\"\\.0$\", \"\", regex=True)\n    matched = pieces[is_match]\n    matched = matched.mask(cm_label, head + \"(\" + m[\"mm\"] + \" cm)\")\n    matched = matched.mask(shifted, head + \"(\" + tenth + \" mm)\")\n    pieces[is_match] = matched\n    out = s.copy()\n    out[hit] = pieces.groupby(level=0).agg(\"\".join)\n    row = lambda flag: flag.groupby(level=0).any().reindex(s.index, fill_value=False)\n    return out, row(cm_label), row(shifted)\n\ndef mm_typo(self):\n    new, cm_label, shifted = T.fix_mm_typo(self.df[\"dimensions\"])\n    mask = new.ne(self.df[\"dimensions\"])\n    self.stats.update(mm_typo_rows=int(cm_label.sum()), mm_shift_rows=int(shifted.sum()))",
+    "rows_affected": 10,
     "before_samples": [
-      {
-        "object_id": 24814,
-        "values": {
-          "dimensions": "Wt. approx. 41 lb. 12 oz. (18.94 kg); 50.160i (gauntlet); L. 11 3/4 in. (29.8 cm); W. 5 3/8 in. (13.7 cm); D. 5 in. (12.7 cm); Wt. 1 lb. (453.6 g); 50.160h (elbow reinforce); H. 8 3/8 in. (21.3 cm); W. 4 1/4 in. (10.8 cm); D. 9 1/2 in. (24.1 cm); Wt. 12.2 oz. (345.9 g); 50.160o (greave); H. 14 13/16 in. (37.6 cm); W. 4 5/8 in. (11.7 cm); D. 5 5/16 in. (13.5 cm); Wt. 1 lb. 9.2 oz. (714.4 g); 50.160n (thigh defense); H. 20 3/8 in. (51.8 cm); W. 6 11/16 in. (17 cm); D. 7 1/2 in. (19.1 cm); Wt. 4 lb. 5.5 oz. (1970.3 g); 50.160u (mail collar with integral bevor); H. 15 5/8 in. (37 cm); W. 31 5/16 in. (79.5 cm); Diam. (outside) of collar links 11/32 in. (8.3 mm); Diam. (inside) of collar links 7/32 in. (5.9 mm); Diam. (outside) of shawl links 5/16 in. (7.7 mm); Diam. (inside) of shawl links 1/4 in. (6.3 mm); 50.160v (mail sleeve); L. 29 1/8 in. (74 cm) W. 13 in. (33 cm); Diam. (outside) of links, 9/32 in. (7.2 mm); Diam. (inside) of links, 3/16 in. (5 mm); 50.160w (mail sleeve): L. 27 5/8 in. (70.0 cm); W. 12 3/16 in. (31.0 mm); Diam. (outside) of links 9/32 in. (6.8 mm); Diam. (inside) of links, 3/16 in. (4.6 mm); 50.160x (pair of mail paunces); H. 8 11/16 in. (22 cm); H. of skirt 14 13/16 in. (37.5 cm); W. of bravette 26 in. (66 cm); Diam. of waist 32 1/8 in. (81.5 cm); Diam. (outside) of links 13/32 in. (10.6 mm); Diam. (inside) of links, 7/32 in. (5.6 mm)"
-        },
-        "raw": {
-          "dimensions": "Wt. approx. 41 lb. 12 oz. (18.94 kg); 50.160i (gauntlet); L. 11 3/4 in. (29.8 cm); W. 5 3/8 in. (13.7 cm); D. 5 in. (12.7 cm); Wt. 1 lb. (453.6 g); 50.160h (elbow reinforce); H. 8 3/8 in. (21.3 cm); W. 4 1/4 in. (10.8 cm); D. 9 1/2 in. (24.1 cm); Wt. 12.2 oz. (345.9 g); 50.160o (greave); H. 14 13/16 in. (37.6 cm); W. 4 5/8 in. (11.7 cm); D. 5 5/16 in. (13.5 cm); Wt. 1 lb. 9.2 oz. (714.4 g); 50.160n (thigh defense); H. 20 3/8 in. (51.8 cm); W. 6 11/16 in. (17 cm); D. 7 1/2 in. (19.1 cm); Wt. 4 lb. 5.5 oz. (1970.3 g); 50.160u (mail collar with integral bevor); H. 15 5/8 in. (37 cm); W. 31 5/16 in. (79.5 cm); Diam. (outside) of collar links 11/32 in. (8.3 mm); Diam. (inside) of collar links 7/32 in. (5.9 mm); Diam. (outside) of shawl links 5/16 in. (7.7 mm); Diam. (inside) of shawl links 1/4 in. (6.3 mm); 50.160v (mail sleeve); L. 29 1/8 in. (74 cm) W. 13 in. (33 cm); Diam. (outside) of links, 9/32 in. (7.2 mm); Diam. (inside) of links, 3/16 in. (5 mm); 50.160w (mail sleeve): L. 27 5/8 in. (70.0 cm); W. 12 3/16 in. (31.0 mm); Diam. (outside) of links 9/32 in. (6.8 mm); Diam. (inside) of links, 3/16 in. (4.6 mm); 50.160x (pair of mail paunces); H. 8 11/16 in. (22 cm); H. of skirt 14 13/16 in. (37.5 cm); W. of bravette 26 in. (66 cm); Diam. of waist 32 1/8 in. (81.5 cm); Diam. (outside) of links 13/32 in. (10.6 mm); Diam. (inside) of links, 7/32 in. (5.6 mm)"
-        }
-      },
-      {
-        "object_id": 27509,
-        "values": {
-          "dimensions": "H. 28 11/16 in. (73.0 cm); W. 62 3/16 in. (158.0 cm); W. of chest 22 13/16 in. (58.0 mm); Diam. (outside) of body links 13/32 in. (10.2 mm); Diam. (inside) of body links 9/32 in. (7.4 mm); Diam. (outside) of collar links 11/32 in. (8.6 mm); Diam. (inside) of collar links 7/32 in. (5.7 mm); Wt. 20 lbs. 10 oz. (9355.3 g)."
-        },
-        "raw": {
-          "dimensions": "H. 28 11/16 in. (73.0 cm); W. 62 3/16 in. (158.0 cm); W. of chest 22 13/16 in. (58.0 mm); Diam. (outside) of body links 13/32 in. (10.2 mm); Diam. (inside) of body links 9/32 in. (7.4 mm); Diam. (outside) of collar links 11/32 in. (8.6 mm); Diam. (inside) of collar links 7/32 in. (5.7 mm); Wt. 20 lbs. 10 oz. (9355.3 g)."
-        }
-      },
       {
         "object_id": 32265,
         "values": {
@@ -1190,36 +1539,55 @@
         },
         "raw": {
           "dimensions": "L. 57 1/4 in. (145.4 cm); Cal. .45 in. (114 mm)"
+        }
+      },
+      {
+        "object_id": 32266,
+        "values": {
+          "dimensions": "L. 46 3/4 in. (118.7 cm); Cal. .50 in. (127 mm)"
+        },
+        "raw": {
+          "dimensions": "L. 46 3/4 in. (118.7 cm); Cal. .50 in. (127 mm)"
+        }
+      },
+      {
+        "object_id": 32299,
+        "values": {
+          "dimensions": "L. 7 in. (17.8 cm); barrel L. 4 7/16 in. (11.3 cm); Cal. .022 in. (5.6 mm); Wt. .62 oz. (.0175 kg)"
+        },
+        "raw": {
+          "dimensions": "L. 7 in. (17.8 cm); barrel L. 4 7/16 in. (11.3 cm); Cal. .022 in. (5.6 mm);  Wt. .62 oz. (.0175 kg)\r\n"
         }
       }
     ],
     "after_samples": [
       {
-        "object_id": 24814,
-        "values": {
-          "dimensions": "Wt. approx. 41 lb. 12 oz. (18.94 kg); 50.160i (gauntlet); L. 11 3/4 in. (29.8 cm); W. 5 3/8 in. (13.7 cm); D. 5 in. (12.7 cm); Wt. 1 lb. (453.6 g); 50.160h (elbow reinforce); H. 8 3/8 in. (21.3 cm); W. 4 1/4 in. (10.8 cm); D. 9 1/2 in. (24.1 cm); Wt. 12.2 oz. (345.9 g); 50.160o (greave); H. 14 13/16 in. (37.6 cm); W. 4 5/8 in. (11.7 cm); D. 5 5/16 in. (13.5 cm); Wt. 1 lb. 9.2 oz. (714.4 g); 50.160n (thigh defense); H. 20 3/8 in. (51.8 cm); W. 6 11/16 in. (17 cm); D. 7 1/2 in. (19.1 cm); Wt. 4 lb. 5.5 oz. (1970.3 g); 50.160u (mail collar with integral bevor); H. 15 5/8 in. (37 cm); W. 31 5/16 in. (79.5 cm); Diam. (outside) of collar links 11/32 in. (8.3 mm); Diam. (inside) of collar links 7/32 in. (5.9 mm); Diam. (outside) of shawl links 5/16 in. (7.7 mm); Diam. (inside) of shawl links 1/4 in. (6.3 mm); 50.160v (mail sleeve); L. 29 1/8 in. (74 cm) W. 13 in. (33 cm); Diam. (outside) of links, 9/32 in. (7.2 mm); Diam. (inside) of links, 3/16 in. (5 mm); 50.160w (mail sleeve): L. 27 5/8 in. (70.0 cm); W. 12 3/16 in. (31.0 cm); Diam. (outside) of links 9/32 in. (6.8 mm); Diam. (inside) of links, 3/16 in. (4.6 mm); 50.160x (pair of mail paunces); H. 8 11/16 in. (22 cm); H. of skirt 14 13/16 in. (37.5 cm); W. of bravette 26 in. (66 cm); Diam. of waist 32 1/8 in. (81.5 cm); Diam. (outside) of links 13/32 in. (10.6 mm); Diam. (inside) of links, 7/32 in. (5.6 mm)"
-        }
-      },
-      {
-        "object_id": 27509,
-        "values": {
-          "dimensions": "H. 28 11/16 in. (73.0 cm); W. 62 3/16 in. (158.0 cm); W. of chest 22 13/16 in. (58.0 cm); Diam. (outside) of body links 13/32 in. (10.2 mm); Diam. (inside) of body links 9/32 in. (7.4 mm); Diam. (outside) of collar links 11/32 in. (8.6 mm); Diam. (inside) of collar links 7/32 in. (5.7 mm); Wt. 20 lbs. 10 oz. (9355.3 g)."
-        }
-      },
-      {
         "object_id": 32265,
         "values": {
-          "dimensions": "L. 57 1/4 in. (145.4 cm); Cal. .45 in. (114 cm)"
+          "dimensions": "L. 57 1/4 in. (145.4 cm); Cal. .45 in. (11.4 mm)"
+        }
+      },
+      {
+        "object_id": 32266,
+        "values": {
+          "dimensions": "L. 46 3/4 in. (118.7 cm); Cal. .50 in. (12.7 mm)"
+        }
+      },
+      {
+        "object_id": 32299,
+        "values": {
+          "dimensions": "L. 7 in. (17.8 cm); barrel L. 4 7/16 in. (11.3 cm); Cal. .022 in. (0.56 mm); Wt. .62 oz. (.0175 kg)"
         }
       }
     ]
   },
   {
-    "step_number": 17,
-    "step_name": "Label-aware centimetre extraction from Dimensions",
-    "problem_description": "Sizes are free text mixing inches, fractions, cm, mm, 'x' and '×', several parts and labels.",
-    "cause": "One descriptive field holds every measurement of every component.",
-    "nuance_explanation": "Taking the first number often measures a mount or lid. Parts are stored separately and one is chosen by label: Overall > Sheet > Image/Plate > other > Frame/Mount.",
+    "step_number": 21,
+    "step_name": "Label-aware size extraction from Dimensions (cm, mm and inch-only values)",
+    "problem_description": "Sizes are free text mixing inches, fractions, cm, mm, 'x' and '×', several parts and labels; some objects give inches only, and some give numbers with no unit at all.",
+    "cause": "One descriptive field holds every measurement of every component. The structured 'measurements' field exists in the Met's API but is not part of the CSV.",
+    "impact": "91,430 objects list more than one part, so 'first number wins' often measures a mount or a lid. 13,677 objects stated only inches and would have no size at all.",
+    "nuance_explanation": "Parts are stored separately and one is chosen by label: Overall > Sheet > Image/Plate > other > Frame/Mount; an unlabelled line is the whole object only if it comes first ('cut 2 x 1 mm within platemark' is a detail). Inches convert at exactly 2.54 and are marked size_unit_source = 'inches'. A number with no unit ('L 5 x W 4.5 x H 1.5', 1,056 objects) has no conversion factor: it could be inches or centimetres, so it stays missing rather than guessed.",
     "pandas_functions_used": [
       "Series.str.split",
       "Series.explode",
@@ -1228,80 +1596,83 @@
       "np.select",
       "Series.map"
     ],
-    "rows_affected": 412593,
+    "code_snippet": "def parse_dimensions(s: pd.Series) -> pd.DataFrame:\n    \"\"\"One row per dimension part with a measurable size. `s` must be indexed by object_id.\n\n    Metric values (cm, or mm / 10) are used when the part states them. A part written only in inches\n    is converted at 2.54 cm per inch and marked unit_source='inches'. A number with no unit at all\n    ('L 5 x W 4.5 x H 1.5') has no conversion factor, so it stays missing.\n    \"\"\"\n    parts = s[s.ne(\"\")].str.split(PART_SEP, regex=False).explode().astype(\"str\")\n    parts = parts.rename_axis(\"object_id\").reset_index(name=\"text\")\n    parts[\"part_index\"] = parts.groupby(\"object_id\").cumcount() + 1\n    text = parts[\"text\"]\n    for word, short in [(\"height\", \"H.\"), (\"width\", \"W.\"), (\"length\", \"L.\"), (\"depth\", \"D.\"),\n                        (\"diameter|diam\\\\.\", \"Diam.\")]:  # axis words are not component labels\n        text = text.str.replace(rf\"(?i)^\\s*(?:{word})\\s*:\", short, regex=True)\n    label = text.str.extract(r\"^\\s*([^:;]{1,60}):\\s\")[0].str.strip().str.lower()\n    cols = [\"height_cm\", \"width_cm\", \"depth_cm\", \"diameter_cm\"]\n\n    metric = _measure(text, METRIC)\n    no_metric = metric.isna().all(axis=1) & text.str.contains(r\"\\d\\s*(?:in\\b|inches\\b|\\\")\", regex=True)\n    inch = _measure(fractions_to_decimal(text[no_metric]), INCH).mul(2.54).round(2).reindex(text.index)\n    from_inches = metric.isna().all(axis=1) & inch.notna().any(axis=1)\n    sizes = metric.where(~from_inches, inch, axis=0)\n    out = pd.concat([parts[[\"object_id\", \"part_index\"]].assign(part_label=label), sizes[cols]], axis=1)\n    out[\"unit_source\"] = np.where(from_inches, \"inches\", \"metric\")\n    return out.dropna(subset=cols, how=\"all\")\n\ndef primary_dimensions(parts: pd.DataFrame) -> pd.DataFrame:\n    \"\"\"Choose one component per object: overall > sheet > image/plate > other > frame/mount.\"\"\"\n    cols = [\"height_cm\", \"width_cm\", \"depth_cm\", \"diameter_cm\"]\n    comp = (parts.assign(label=parts[\"part_label\"].fillna(\"\"))\n            .groupby([\"object_id\", \"label\"], sort=False)[cols + [\"part_index\", \"unit_source\"]].first().reset_index())\n    lab = comp[\"label\"].astype(\"str\")\n    # An unlabelled line counts as the whole object only when it comes first. A later unlabelled line is\n    # a detail ('cut c. 2 x 1 mm within platemark') and must not beat a labelled Sheet or Plate.\n    whole = (lab.eq(\"\") & comp[\"part_index\"].eq(1)) | lab.eq(\"h x w\") | lab.str.startswith(\"overall\")\n    priority = np.select(\n        [lab.str.contains(r\"fram|mount|\\bmat\\b\", regex=True), whole,\n         lab.str.startswith(\"sheet\"), lab.str.contains(r\"^(?:image|plate)\", regex=True)],\n        [4, 0, 1, 2], default=3)\n    rect = comp[\"height_cm\"] * comp[\"width_cm\"]\n    upright = comp[\"height_cm\"] * comp[\"diameter_cm\"]  # cylinders, vases: silhouette is H x Diam\n    circle = np.pi * (comp[\"diameter_cm\"] / 2) ** 2\n    comp[\"area_cm2\"] = rect.fillna(upright).fillna(circle).where(lambda a: a > 0)\n    comp[\"area_method\"] = np.select([rect.gt(0), upright.gt(0), circle.gt(0)],\n                                    [\"rectangle\", \"height_x_diameter\", \"circle\"], default=\"none\")\n    comp = comp.assign(no_area=comp[\"area_cm2\"].isna(), priority=priority)\n    best = comp.sort_values([\"object_id\", \"no_area\", \"priority\", \"part_index\"]).drop_duplicates(\"object_id\")\n    return best.set_index(\"object_id\")[[\"label\", *cols, \"area_cm2\", \"area_method\", \"unit_source\"]]\n\ndef dimensions(self):\n    df = self.df\n    indexed = pd.Series(df[\"dimensions\"].array, index=pd.Index(df[\"object_id\"], name=\"object_id\"))\n    parts = T.parse_dimensions(indexed)\n    best = T.primary_dimensions(parts)\n    self.tables[\"dimensions\"] = parts\n    cols = {\"height_cm\": \"height_cm\", \"width_cm\": \"width_cm\", \"depth_cm\": \"depth_cm\",\n            \"diameter_cm\": \"diameter_cm\", \"area_cm2\": \"area_cm2\", \"area_method\": \"area_method\",\n            \"dimension_part\": \"label\", \"size_unit_source\": \"unit_source\"}\n    new = {name: df[\"object_id\"].map(best[source]) for name, source in cols.items()}\n    mask = df[\"object_id\"].isin(best.index)\n    several = df[\"object_id\"].isin(parts.loc[parts[\"part_index\"].gt(1), \"object_id\"])\n    from_inches = best[\"unit_source\"].eq(\"inches\").sum()\n    unitless = (df[\"dimensions\"].str.contains(r\"\\d\", regex=True)\n                & ~df[\"dimensions\"].str.contains(r\"(?i)\\d\\s*(?:cm|mm|in\\b|inches|\\\"|ft\\b)\", regex=True))\n    self.stats.update(multi_part_objects=int(several.sum()), cm_objects=int(mask.sum()),\n                      cm_missing=int((df[\"dimensions\"].ne(\"\") & ~mask).sum()), from_inches=int(from_inches),\n                      unitless=int(unitless.sum()))",
+    "rows_affected": 420549,
     "before_samples": [
       {
-        "object_id": 259627,
+        "object_id": 2066,
         "values": {
-          "dimensions": "Image: 9 3/4 × 7 5/8 in. (24.7 × 19.4 cm) ¦ Sheet: 10 × 8 in. (25.4 × 20.3 cm) ¦ Mount (uneven): approx. 13 5/8 × 8 1/2 in. (34.6 × 21.6 cm)"
+          "dimensions": "25 in., 8 × 7 in. (63.5 cm)"
         },
         "raw": {
-          "dimensions": "Image: 9 3/4 × 7 5/8 in. (24.7 × 19.4 cm)\r\nSheet: 10 × 8 in. (25.4 × 20.3 cm)\r\nMount (uneven): approx. 13 5/8 × 8 1/2 in. (34.6 × 21.6 cm)"
+          "dimensions": "25 in., 8 × 7 in. (63.5 cm)"
         }
       },
       {
-        "object_id": 259645,
+        "object_id": 3383,
         "values": {
-          "dimensions": "Image: 9 1/2 × 7 5/8 in. (24.2 × 19.4 cm) ¦ Sheet: 10 × 8 in. (25.4 × 20.3 cm) ¦ Mount: 14 in. × 9 3/16 in. (35.5 × 23.4 cm)"
+          "dimensions": "132 3/4 x 96 1/8 in. (337.2 cm x 244.2 cm)"
         },
         "raw": {
-          "dimensions": "Image: 9 1/2 × 7 5/8 in. (24.2 × 19.4 cm)\r\nSheet: 10 × 8 in. (25.4 × 20.3 cm)\r\nMount: 14 in. × 9 3/16 in. (35.5 × 23.4 cm)"
+          "dimensions": "132 3/4 x 96 1/8 in. (337.2 cm x 244.2 cm)"
         }
       },
       {
-        "object_id": 259664,
+        "object_id": 4423,
         "values": {
-          "dimensions": "Image: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm) ¦ Sheet: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm) ¦ Mount: 8 1/4 × 11 1/4 in. (21 × 28.6 cm)"
+          "dimensions": "Overall: H. 3 5/8 in. (9.2 cm) ¦ Base: Diam. 5 1/2 in. (5 1/2 in.)"
         },
         "raw": {
-          "dimensions": "Image: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm)\r\nSheet: 7 1/2 × 9 1/8 in. (19.1 × 23.2 cm)\r\nMount: 8 1/4 × 11 1/4 in. (21 × 28.6 cm)"
+          "dimensions": "Overall: H. 3 5/8 in. (9.2 cm)\r\nBase: Diam. 5 1/2 in. (5 1/2 in.)"
         }
       }
     ],
     "after_samples": [
       {
-        "object_id": 259627,
+        "object_id": 2066,
         "values": {
-          "dimension_part": "sheet",
-          "height_cm": 25.4,
-          "width_cm": 20.3,
-          "diameter_cm": null,
-          "area_cm2": 515.62
+          "dimension_part": "",
+          "height_cm": 20.32,
+          "width_cm": 17.78,
+          "area_cm2": 361.2896,
+          "size_unit_source": "inches"
         }
       },
       {
-        "object_id": 259645,
+        "object_id": 3383,
         "values": {
-          "dimension_part": "sheet",
-          "height_cm": 25.4,
-          "width_cm": 20.3,
-          "diameter_cm": null,
-          "area_cm2": 515.62
+          "dimension_part": "",
+          "height_cm": 337.18,
+          "width_cm": 244.16,
+          "area_cm2": 82325.8688,
+          "size_unit_source": "inches"
         }
       },
       {
-        "object_id": 259664,
+        "object_id": 4423,
         "values": {
-          "dimension_part": "sheet",
-          "height_cm": 19.1,
-          "width_cm": 23.2,
-          "diameter_cm": null,
-          "area_cm2": 443.12
+          "dimension_part": "base",
+          "height_cm": null,
+          "width_cm": null,
+          "area_cm2": 153.2790124269931,
+          "size_unit_source": "inches"
         }
       }
     ]
   },
   {
-    "step_number": 18,
+    "step_number": 22,
     "step_name": "Culture normalized to a primary value with a hedge flag",
     "problem_description": "Thousands of variants: 'Japan' vs 'Japanese', 'probably French', 'Greek, Attic'.",
     "cause": "Free-text attribution with qualifiers and sub-regions.",
+    "impact": "7,623 distinct raw cultures become 3,672 primary cultures; without this a chart of the top cultures shows 'Japan' and 'Japanese' as rivals.",
     "nuance_explanation": "The original text is kept. 'probably' is scholarship, not noise, so it becomes culture_hedged instead of vanishing.",
     "pandas_functions_used": [
       "Series.str.contains",
       "Series.str.replace",
       "Series.replace"
     ],
+    "code_snippet": "def normalize_culture(s: pd.Series):\n    \"\"\"Return (primary culture without hedge words, hedged flag).\"\"\"\n    hedge = r\"(?i)\\?|\\b(?:probably|possibly|presumably)\\b\"\n    hedged = s.str.contains(hedge, regex=True)\n    clean = s.str.replace(r\"(?i)\\(\\?\\)|\\?|\\b(?:probably|possibly|presumably)\\b\", \"\", regex=True)\n    clean = clean.str.replace(r\"^\\s+\", \"\", regex=True).str.replace(r\"\\s*[,|].*$\", \"\", regex=True).str.strip()\n    clean = clean.replace(CULTURE_FORMS)\n    return clean.mask(clean.eq(\"\")), hedged.astype(bool)\n\ndef culture(self):\n    clean, hedged = T.normalize_culture(self.df[\"culture\"])\n    mask = self.df[\"culture\"].ne(\"\") & clean.ne(self.df[\"culture\"]).fillna(True)",
     "rows_affected": 83711,
     "before_samples": [
       {
@@ -1360,16 +1731,18 @@
     ]
   },
   {
-    "step_number": 19,
+    "step_number": 23,
     "step_name": "Tags and their authority URLs split into aligned rows",
     "problem_description": "Tags, AAT URLs and Wikidata URLs are three parallel pipe lists.",
     "cause": "Many-to-many tagging flattened into one row.",
+    "impact": "189,206 objects carry 411,464 tags. Counting objects per tag on the raw string treats 'Birds|Coins' as one tag; splitting each list on its own would pair 'Birds' with the Coins vocabulary link whenever a URL is missing.",
     "nuance_explanation": "The three lists are exploded together so each term keeps its own vocabulary link.",
     "pandas_functions_used": [
       "Series.str.split",
       "DataFrame.explode",
       "Series.str.repeat"
     ],
+    "code_snippet": "def explode_artists(df: pd.DataFrame, cols: list) -> pd.DataFrame:\n    \"\"\"Long table, one row per (object, artist position). cols[0] is the display name.\"\"\"\n    sub = df[df[cols[0]].ne(\"\")]\n    pipes = pd.DataFrame({c: sub[c].str.count(r\"\\|\") for c in cols})\n    bad = pipes.ne(pipes[cols[0]], axis=0).any(axis=1)\n    if bad.any():\n        raise ValueError(f\"{int(bad.sum())} rows have misaligned artist pipes, e.g. object_id \"\n                         f\"{sub.loc[bad, 'object_id'].head(3).tolist()}\")\n    lists = {c: sub[c].str.split(\"|\", regex=False) for c in cols}\n    long = pd.DataFrame({\"object_id\": sub[\"object_id\"], **lists}).explode(cols, ignore_index=True)\n    long = long.astype({c: \"str\" for c in cols})\n    long.insert(1, \"position\", long.groupby(\"object_id\").cumcount() + 1)\n    return long\n\ndef tags(self):\n    df = self.df\n    has = df[\"tags\"].ne(\"\")\n    wanted = df[\"tags\"].str.count(r\"\\|\")\n    padded = df[[\"object_id\", *TAG_COLS]].copy()\n    for col in TAG_COLS[1:]:  # an entirely blank URL cell still needs one empty slot per tag\n        blank = has & padded[col].eq(\"\")\n        padded.loc[blank, col] = pd.Series(\"|\", index=padded.index[blank]).str.repeat(wanted[blank].tolist())\n    long = T.explode_artists(padded, TAG_COLS)\n    self.tables[\"tags\"] = long.rename(columns={\"tags\": \"term\", \"tags_aat_url\": \"aat_url\",\n                                               \"tags_wikidata_url\": \"wikidata_url\"})\n\n    def after(idx):\n        ids = df.loc[idx, \"object_id\"].tolist()\n        hit = long[long[\"object_id\"].isin(ids)]\n        joined = hit.groupby(\"object_id\")[\"tags\"].agg(list)\n        return [{\"tag_rows\": joined[i]} for i in ids]",
     "rows_affected": 189206,
     "before_samples": [
       {
@@ -1439,15 +1812,17 @@
     ]
   },
   {
-    "step_number": 20,
+    "step_number": 24,
     "step_name": "Primary Classification extracted from pipe lists",
     "problem_description": "Classification can list several categories in one cell.",
     "cause": "Multiple classification assignments.",
+    "impact": "Grouping on the raw string gives 1,351 categories, one per combination; the primary value gives 794.",
     "nuance_explanation": "Grouping on the raw string would create a separate category per combination. The full list is kept.",
     "pandas_functions_used": [
       "Series.str.replace",
       "Series.str.contains"
     ],
+    "code_snippet": "def classification(self):\n    primary = self.df[\"classification\"].str.replace(r\"\\|.*$\", \"\", regex=True)\n    mask = self.df[\"classification\"].str.contains(\"|\", regex=False)",
     "rows_affected": 69580,
     "before_samples": [
       {
@@ -1503,16 +1878,107 @@
     ]
   },
   {
-    "step_number": 21,
+    "step_number": 25,
+    "step_name": "Spelling variants of category values merged",
+    "problem_description": "One category is written several ways: 'Central Coast' / 'Central coast', 'Calima-Yotoco' / 'Calima (Yotoco)', an unclosed 'China (Henan Province'.",
+    "cause": "Many cataloguers over decades, with no controlled vocabulary for these fields.",
+    "impact": "5,367 values across 14 category columns are duplicates of another spelling (Object Name 28,726 -> 27,414); each would be its own bar, filter option or group.",
+    "nuance_explanation": "Variants share a key that ignores case and turns punctuation into a space, so 'Dynasty 1–2' stays apart from 'Dynasty 12'. '?' and square brackets are kept: both mean an uncertain attribution, so '[Nuremberg]' and 'Peru?' never merge with 'Nuremberg' and 'Peru'. The most common spelling wins, so there is no hand-made mapping to maintain. Titles and credit lines are free text and are left as written.",
+    "pandas_functions_used": [
+      "Series.value_counts",
+      "Series.str.casefold",
+      "groupby().transform('first')",
+      "Series.map"
+    ],
+    "code_snippet": "def canonical_spelling(s: pd.Series) -> pd.Series:\n    \"\"\"Collapse spelling variants of one category to its most common written form.\n\n    Variants share a key: case-folded, with every run of spaces and punctuation reduced to one space.\n    '?' and square brackets are kept, because both mark an uncertain attribution ('[Nuremberg]'), so a hedged\n    value never merges with a certain one. An unclosed '(' is closed first.\n    \"\"\"\n    s = s.where(s.str.count(r\"\\(\").le(s.str.count(r\"\\)\")), s + \")\")\n    counts = s[s.ne(\"\")].value_counts()\n    values = counts.index.to_series(index=counts.index).astype(\"str\")\n    # Punctuation becomes a space instead of vanishing, so 'Dynasty 1–2' never collides with 'Dynasty 12'.\n    key = (values.str.casefold().str.replace(SEPARATOR_RE, \" \", regex=True)\n           .str.strip().str.replace(\" ?\", \"?\", regex=False))\n    canon = values.groupby(key.to_numpy(), sort=False).transform(\"first\")  # first = most common spelling\n    return s.map(canon).fillna(s).astype(s.dtype)\n\ndef spelling(self):\n    new, changed = self.transform_text(lambda s, c: T.canonical_spelling(s), CATEGORY_COLS)\n    distinct = pd.DataFrame({\"before\": self.df[CATEGORY_COLS].nunique(),\n                             \"after\": pd.DataFrame(new).nunique()})\n    merged = int((distinct[\"before\"] - distinct[\"after\"]).sum())\n    self.stats[\"spelling_merged\"] = merged",
+    "rows_affected": 312167,
+    "before_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "culture_primary": null,
+          "object_name": "Coin",
+          "period": "",
+          "country": ""
+        },
+        "raw": {
+          "object_name": "Coin",
+          "period": "",
+          "country": ""
+        }
+      },
+      {
+        "object_id": 7336,
+        "values": {
+          "culture_primary": "British (American Market)",
+          "object_name": "Scent bottle",
+          "period": "",
+          "country": "England"
+        },
+        "raw": {
+          "object_name": "Scent bottle",
+          "period": "",
+          "country": "England"
+        }
+      },
+      {
+        "object_id": 13667,
+        "values": {
+          "culture_primary": "European or  American",
+          "object_name": "Curtain",
+          "period": "",
+          "country": "United States"
+        },
+        "raw": {
+          "object_name": "Curtain",
+          "period": "",
+          "country": "United States"
+        }
+      }
+    ],
+    "after_samples": [
+      {
+        "object_id": 1,
+        "values": {
+          "culture_primary": null,
+          "object_name": "Coin",
+          "period": "",
+          "country": ""
+        }
+      },
+      {
+        "object_id": 7336,
+        "values": {
+          "culture_primary": "British (American market)",
+          "object_name": "Scent bottle",
+          "period": "",
+          "country": "England"
+        }
+      },
+      {
+        "object_id": 13667,
+        "values": {
+          "culture_primary": "European or American",
+          "object_name": "Curtain",
+          "period": "",
+          "country": "United States"
+        }
+      }
+    ]
+  },
+  {
+    "step_number": 26,
     "step_name": "Blanks turned into true missing values, with no imputation",
     "problem_description": "Many columns are 90-100% empty in some departments and complete in others.",
     "cause": "Departments catalogue different things: coins have no artist, costumes no dimensions text.",
+    "impact": "dropna() would keep 0 of 503,713 rows: every row has at least one blank column. Left as '' the blanks also count as present in count() and notna().",
     "nuance_explanation": "This sparsity is information. Nothing is filled and no row or column is dropped; the per-department rates are saved for the dashboard.",
     "pandas_functions_used": [
       "Series.mask",
       "groupby().mean",
       "DataFrame.stack"
     ],
+    "code_snippet": "def missing_values(self):\n    df = self.df\n    cols = self.text_columns()\n    blank = pd.DataFrame({c: df[c].eq(\"\").fillna(False).astype(bool) | df[c].isna() for c in cols})\n    by_dept = blank.drop(columns=\"department\").groupby(df[\"department\"]).mean().mul(100).round(2)\n    self.tables[\"department_sparsity\"] = (by_dept.rename_axis(columns=\"column_name\").stack()\n                                          .rename(\"missing_pct\").reset_index())",
     "rows_affected": 503713,
     "before_samples": [
       {
@@ -1592,16 +2058,18 @@
     ]
   },
   {
-    "step_number": 22,
+    "step_number": 27,
     "step_name": "Sets and shared numbers flagged instead of de-duplicated",
     "problem_description": "Many records look identical, and some Object Numbers repeat.",
-    "cause": "Sets and series are catalogued item by item; numbering is only unique within a department.",
+    "cause": "Sets and series are catalogued item by item; the API documentation says Accession Number is 'not always unique'.",
+    "impact": "drop_duplicates() on the descriptive columns would delete 45,320 real objects, such as the other coins of a set that share a title, date and medium.",
     "nuance_explanation": "No Object ID or full row is duplicated, so drop_duplicates on descriptions would delete real objects. Group sizes are recorded instead.",
     "pandas_functions_used": [
       "util.hash_pandas_object",
       "Series.value_counts",
       "Series.duplicated"
     ],
+    "code_snippet": "def duplicates(self):\n    df, raw = self.df, self.raw\n    ids = [\"object_id\", \"object_number\", \"link_resource\", \"object_wikidata_url\", \"metadata_date\"]\n    key = pd.util.hash_pandas_object(raw.drop(columns=ids), index=False)\n    identical = key.map(key.value_counts()).astype(\"int32\")\n    shared = raw[\"object_number\"].duplicated(keep=False)\n    lost = int(key.duplicated().sum())",
     "rows_affected": 64732,
     "before_samples": [
       {
@@ -1675,10 +2143,11 @@
     ]
   },
   {
-    "step_number": 23,
+    "step_number": 28,
     "step_name": "Final data types and per-object quality flag count",
     "problem_description": "Booleans and timestamps are still text, and flags are spread over several columns.",
     "cause": "CSV has no types.",
+    "impact": "As text, df['is_highlight'].sum() concatenates strings instead of counting, and 'False' is a truthy value. The three flag columns shrink from 19.6 MB to 1.5 MB.",
     "nuance_explanation": "Typed columns are smaller and safer. quality_flag_count lets a dashboard filter suspect records without removing them.",
     "pandas_functions_used": [
       "Series.eq",
@@ -1686,6 +2155,7 @@
       "DataFrame.sum",
       "astype"
     ],
+    "code_snippet": "def final_types(self):\n    df = self.df\n    bool_cols = [\"is_highlight\", \"is_timeline_work\", \"is_public_domain\"]\n    bools = {c: df[c].eq(\"True\").fillna(False).astype(bool) for c in bool_cols}\n    stamp = pd.to_datetime(df[\"metadata_date\"], format=\"%m/%d/%Y %I:%M:%S %p\", errors=\"coerce\")\n    score = df[FLAG_COLS].sum(axis=1).astype(\"int8\")\n    text_mb = df[bool_cols].memory_usage(deep=True, index=False).sum() / 1e6\n    bool_mb = pd.DataFrame(bools).memory_usage(deep=True, index=False).sum() / 1e6",
     "rows_affected": 503713,
     "before_samples": [
       {

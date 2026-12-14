@@ -19,17 +19,17 @@
     "parquet": 52.8
   },
   "seconds": {
-    "csv_full": 7.6072,
-    "csv_pruned_filtered": 2.2349,
-    "parquet_full": 0.0928,
-    "parquet_pruned": 0.0163,
-    "parquet_pruned_filtered": 0.0088
+    "csv_full": 6.467,
+    "csv_pruned_filtered": 1.9217,
+    "parquet_full": 0.0742,
+    "parquet_pruned": 0.0124,
+    "parquet_pruned_filtered": 0.0062
   },
   "memory_mb": {
     "csv_full": 514.81,
     "csv_pruned_filtered": 1.47,
-    "parquet_full": 542.73,
-    "parquet_pruned": 25.91,
+    "parquet_full": 556.96,
+    "parquet_pruned": 25.92,
     "parquet_pruned_filtered": 1.16
   },
   "shape": {
@@ -43,7 +43,7 @@
     ],
     "parquet_full": [
       503713,
-      78
+      82
     ],
     "parquet_pruned": [
       503713,
@@ -63,7 +63,7 @@
     "total": 21
   },
   "speedup": {
-    "full_read": 82.0,
-    "pruned_filtered": 255.2
+    "full_read": 87.1,
+    "pruned_filtered": 310.5
   }
 }

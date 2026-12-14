@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "outputs"
 RAW_SHA256 = "99d96fda7b978afd491516022bc4ad7f1e8d8ccf2620ebdf7827457071a1d288"
 ROWS = 503_713
-LOG_KEYS = {"step_number", "step_name", "problem_description", "nuance_explanation",
-            "pandas_functions_used", "rows_affected", "before_samples", "after_samples"}
+LOG_KEYS = {"step_number", "step_name", "problem_description", "cause", "impact", "nuance_explanation",
+            "pandas_functions_used", "code_snippet", "rows_affected", "before_samples", "after_samples"}
 
 
 @pytest.fixture(scope="module")
@@ -82,6 +82,25 @@ def test_artist_pipe_columns_stay_aligned_in_output():
         assert int((d[c].fillna("").str.count(r"\|") != want).sum()) == 0, c
 
 
+def test_repairs_from_the_audit_hold_in_the_output():
+    columns = ["object_id", "dimensions", "medium", "object_name", "ownership", "size_unit_source", "culture_primary"]
+    d = pd.read_parquet(OUT / "met_cleaned.parquet", columns=columns).set_index("object_id")
+    assert "Cal. .5 in. (12.7 mm)" in d.loc[32434, "dimensions"]  # a correct calibre stays in millimetres
+    assert "Cal. .45 in. (11.4 mm)" in d.loc[32265, "dimensions"]  # lost decimal point restored
+    assert d["medium"].str.contains("market )", regex=False).sum() == 0
+    assert not d["object_name"].eq("rint").any() and not d["medium"].eq("lass").any()
+    assert d["medium"].str.contains(chr(0x8D), regex=False).sum() == 0
+    assert set(d["ownership"].unique()) == {"owned", "loan", "promised_gift"}
+    assert d["size_unit_source"].eq("inches").sum() > 1_000
+    assert not d["culture_primary"].isin(["Central Coast", "Afghanistan ( Hadda)"]).any()
+
+
+def test_every_step_has_impact_and_code():
+    log = json.loads((OUT / "pipeline_log.json").read_text(encoding="utf-8"))
+    for e in log:
+        assert len(e["impact"]) > 40 and "def " in e["code_snippet"], e["step_name"]
+
+
 def test_database_numbers_are_stored_as_numbers(db):
     for column in ["year", "object_id", "observed", "baseline"]:
         kinds = {r[0] for r in db(f"select distinct typeof({column}) from quality_alerts")}
@@ -90,7 +109,7 @@ def test_database_numbers_are_stored_as_numbers(db):
 
 def test_log_samples_show_the_change():
     log = json.loads((OUT / "pipeline_log.json").read_text(encoding="utf-8"))
-    step = next(e for e in log if "mislabelled" in e["step_name"])
+    step = next(e for e in log if "unit typos" in e["step_name"])
     assert all(b["values"] != a["values"] for b, a in zip(step["before_samples"], step["after_samples"]))
     first = log[0]["before_samples"][0], log[0]["after_samples"][0]
     assert first[0]["values"]["title"] is None and first[1]["values"]["title"] == "None"
