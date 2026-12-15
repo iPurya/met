@@ -37,6 +37,18 @@ def test_record_samples_endpoint(client, tmp_path):
     assert response.json() == samples
 
 
+def test_raw_sample_csv_download(client, tmp_path):
+    assert client.get("/samples/raw.csv").status_code == 404
+
+    content = 'Object ID,Title\r\n2,"Vase, blue"\r\n'.encode("utf-8-sig")
+    (tmp_path / "sample_raw.csv").write_bytes(content)
+    response = client.get("/samples/raw.csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"].split(";")[0] == "text/csv"
+    assert response.headers["content-disposition"] == 'attachment; filename="sample_raw.csv"'
+    assert response.content == content
+
+
 def test_dashboard_follows_department_filter(client):
     assert client.get("/api/dashboard/kpis").json()["objects"] == 4
     assert client.get("/api/dashboard/kpis", params={"department": "Egypt"}).json()["objects"] == 2
