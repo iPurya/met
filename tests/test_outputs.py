@@ -113,3 +113,19 @@ def test_log_samples_show_the_change():
     assert all(b["values"] != a["values"] for b, a in zip(step["before_samples"], step["after_samples"]))
     first = log[0]["before_samples"][0], log[0]["after_samples"][0]
     assert first[0]["values"]["title"] is None and first[1]["values"]["title"] == "None"
+
+
+def test_record_samples_pair_raw_rows_with_cleaned_ones():
+    samples = json.loads((OUT / "record_samples.json").read_text(encoding="utf-8"))
+    raw = pd.read_csv(OUT / "sample_raw.csv", dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    ids = [s["object_id"] for s in samples]
+    assert len(ids) == len(set(ids)) >= 20
+    assert raw["Object ID"].astype(int).tolist() == ids
+    for s in samples:
+        fields = {f["name"]: f for f in s["fields"]}
+        step = s["step_sample"]
+        assert step["before"]["object_id"] == step["after"]["object_id"] == s["object_id"]
+        assert step["before"]["values"] != step["after"]["values"], s["step_name"]  # the step did something
+        assert not fields["object_id"]["changed"]
+        row = raw.loc[raw["Object ID"].astype(int).eq(s["object_id"])].iloc[0]
+        assert fields["object_number"]["raw"] == row["Object Number"]
