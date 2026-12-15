@@ -19,7 +19,7 @@ function renderFlow(overview, bench) {
 function renderList(filter = "") {
   const needle = filter.trim().toLowerCase();
   const hits = steps.filter((s) => !needle || JSON.stringify(
-    [s.step_name, s.problem_description, s.nuance_explanation, s.pandas_functions_used]).toLowerCase().includes(needle));
+    [s.step_name, s.problem_description, s.impact, s.nuance_explanation, s.pandas_functions_used]).toLowerCase().includes(needle));
   $("#step-list").innerHTML = hits.map((s) => `
     <button type="button" class="step-item" role="option" data-step="${s.step_number}" aria-selected="false">
       <span class="num">${s.step_number}</span>
@@ -51,8 +51,11 @@ function selectStep(number) {
     <div class="meter"><i style="width:${share}%"></i></div>
     <p class="mt-4"><strong>Problem.</strong> ${esc(s.problem_description)}</p>
     <p class="mt-2"><strong>Cause.</strong> ${esc(s.cause)}</p>
+    <p class="mt-2 impact"><strong>What it would break.</strong> ${esc(s.impact)}</p>
     <p class="mt-2"><strong>Judgment call.</strong> ${esc(s.nuance_explanation)}</p>
     <p class="mt-3">${s.pandas_functions_used.map((f) => `<span class="chip">${esc(f)}</span>`).join("")}</p>
+    ${s.code_snippet ? `<details class="mt-3"><summary class="cursor-pointer font-bold">The code for this step</summary>
+      <pre class="code mt-2"><code>${esc(s.code_snippet)}</code></pre></details>` : ""}
     ${s.before_samples.map((b, i) => compareTable(b, s.after_samples[i])).join("")}`;
 }
 

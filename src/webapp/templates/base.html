@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}The Met, cleaned{% endblock %}</title>
+  <title>{% block title %}Met Open Access, cleaned{% endblock %}</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/">The Met, cleaned</a>
+    <a class="brand" href="/">Met Open Access, cleaned</a>
     <nav aria-label="Pages">
       {% for href, key, label in pages %}
       <a href="{{ href }}" {% if href == active %}aria-current="page"{% endif %}>{{ label }}</a>
@@ -24,6 +24,12 @@
     <div id="page-error" class="banner banner-critical" role="alert" hidden></div>
     {% block content %}{% endblock %}
   </main>
+  <footer class="site-footer">
+    <p>Data: <a href="https://github.com/metmuseum/openaccess">The Metropolitan Museum of Art Open Access CSV</a>
+      (CC0), snapshot of 14 December 2026. This copy has been cleaned and modified by a student project: values were
+      typed, repaired and flagged as the pipeline page explains. It is not affiliated with or endorsed by
+      The Metropolitan Museum of Art.</p>
+  </footer>
   <div id="toasts" aria-live="polite"></div>
   <script src="/static/common.js"></script>
   {% block scripts %}{% endblock %}

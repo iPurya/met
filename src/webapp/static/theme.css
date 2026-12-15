@@ -99,6 +99,15 @@ body { background: var(--wall); color: var(--ink); font-family: var(--sans); fon
 .flag { display: inline-block; border: 1px solid var(--warning); color: var(--warning); border-radius: 2px;
   padding: 0 .35rem; font-size: .8rem; margin: 0 .25rem .25rem 0; }
 
+.site-footer { max-width: 1320px; margin: 0 auto; padding: 1.5rem 2rem 3rem; color: var(--muted); font-size: .85rem;
+  border-top: 1px solid var(--line); }
+.site-footer a { text-decoration: underline; }
+.code { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; line-height: 1.45; white-space: pre;
+  overflow-x: auto; background: var(--panel); border: 1px solid var(--line); padding: .8rem 1rem; max-height: 28rem; }
+.finding { font-size: 1.05rem; max-width: 80ch; }
+.finding strong { color: var(--ink); }
+.impact { border-left: 3px solid var(--critical); padding-left: .75rem; }
+
 .banner { border: 1px solid var(--line); border-left: 4px solid var(--brass); background: var(--panel);
   padding: .8rem 1rem; margin-bottom: 1.25rem; }
 .banner-critical { border-left-color: var(--critical); }
