@@ -7,6 +7,18 @@
 
 <div class="flow" id="flow"></div>
 
+<section class="section" id="records">
+  <h2 class="h2">One messy record per problem, raw against clean</h2>
+  <p class="muted">Each record below is the first real example of one cleaning step. The left column is the row exactly as
+    it sits in <code>MetObjects.csv</code>; the right column is the same row after all the steps. Invisible characters are
+    shown as their code point. <a href="/samples/raw.csv" download>Download these rows as raw CSV</a>.</p>
+  <label class="mt-3 flex items-center gap-2"><input type="checkbox" id="only-changed" checked> Show only the fields that changed</label>
+  <div class="steps">
+    <div class="panel step-list" id="record-list" role="listbox" aria-label="Sample records"></div>
+    <article class="panel pad scroll-x" id="record-detail"></article>
+  </div>
+</section>
+
 <section class="section">
   <h2 class="h2">The cleaning steps, in order</h2>
   <p class="muted">Pick a step to see the problem, what it would break, the judgment call, the code, and three real records

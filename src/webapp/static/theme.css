@@ -117,3 +117,5 @@ body { background: var(--wall); color: var(--ink); font-family: var(--sans); fon
 .toast-error { border-left-color: var(--critical); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+mark.codepoint { background: color-mix(in srgb, var(--brass) 35%, transparent); color: inherit; border-radius: 3px;
+  padding: 0 .2em; font-size: .75em; }

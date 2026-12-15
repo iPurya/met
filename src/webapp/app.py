@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, model_validator
@@ -89,6 +90,17 @@ def create_app(db_path: Path, outputs_dir: Path, allowed_hosts: tuple[str, ...] 
         parquet = outputs_dir / "met_cleaned.parquet"
         return {"objects": totals["objects"], "db_mb": round(db_path.stat().st_size / 1e6, 1),
                 "parquet_mb": round(parquet.stat().st_size / 1e6, 1) if parquet.exists() else None}
+
+    @app.get("/api/samples")
+    def samples():
+        return read_output("record_samples.json")
+
+    @app.get("/samples/raw.csv", include_in_schema=False)
+    def sample_csv():
+        path = outputs_dir / "sample_raw.csv"
+        if not path.exists():
+            raise HTTPException(404, "sample_raw.csv not found. Run the pipeline first.")
+        return FileResponse(path, media_type="text/csv", filename="sample_raw.csv")
 
     @app.get("/api/db/schema")
     def db_schema():

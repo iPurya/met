@@ -2,8 +2,15 @@
 let steps = [];
 let totalRows = 0;
 
+let samples = [];
+let currentRecord = 0;
+
+/* Characters the eye cannot see (no-break and ideographic spaces, zero-width marks, C1 controls) become visible labels. */
+const INVISIBLE = /[\u0080-\u00a0\u200b-\u200f\u2028\u2029\u202f\u3000\ufeff]/g;
+const reveal = (text) => esc(text).replace(INVISIBLE,
+  (c) => `<mark class="codepoint">U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}</mark>`);
 const show = (value) => value === null || value === undefined
-  ? '<span class="muted">missing</span>' : esc(JSON.stringify(value));
+  ? '<span class="muted">missing</span>' : reveal(JSON.stringify(value));
 
 function renderFlow(overview, bench) {
   const nodes = [
@@ -59,6 +66,39 @@ function selectStep(number) {
     ${s.before_samples.map((b, i) => compareTable(b, s.after_samples[i])).join("")}`;
 }
 
+function renderRecords() {
+  $("#record-list").innerHTML = samples.map((r, i) => `
+    <button type="button" class="step-item" role="option" data-record="${i}" aria-selected="false">
+      <span class="num">${r.step_number}</span>
+      <span>${esc(r.step_name)}<small>Object ${esc(r.object_id)}, ${r.fields.filter((f) => f.changed).length} fields changed in all</small></span>
+    </button>`).join("");
+  if (samples.length) selectRecord(0);
+}
+
+function selectRecord(i) {
+  currentRecord = i;
+  const r = samples[i];
+  const only = $("#only-changed").checked;
+  $$("#record-list .step-item").forEach((b) => b.setAttribute("aria-selected", String(Number(b.dataset.record) === i)));
+  /* The fields this record was picked for come first and always show, changed or not. */
+  const mine = (name) => r.step_fields.includes(name);
+  const tag = (name) => mine(name) ? ' <span class="chip">this step</span>' : "";
+  const fields = r.fields.filter((f) => !only || f.changed || mine(f.name)).sort((a, b) => mine(b.name) - mine(a.name));
+  const added = Object.entries(r.added).sort(([a], [b]) => mine(b) - mine(a));
+  $("#record-detail").innerHTML = `
+    <h3 class="h2">${esc(r.title ?? "Untitled")}</h3>
+    <p class="muted">Object ${esc(r.object_id)}, ${esc(r.department)}. Shown for step ${r.step_number}: ${esc(r.step_name)}.</p>
+    <h4 class="mt-4 h3">What step ${r.step_number} did to it</h4>
+    ${compareTable(r.step_sample.before, r.step_sample.after).replace(/^<h4[^>]*>.*?<\/h4>/, "")}
+    <h4 class="mt-4 h3">The whole record, first line of the CSV against the end of the pipeline</h4>
+    <table class="table mt-3"><thead><tr><th scope="col">Field</th><th scope="col">MetObjects.csv</th><th scope="col">Cleaned</th></tr></thead>
+    <tbody>${fields.map((f) => `<tr class="${f.changed ? "changed" : ""}"><th scope="row">${esc(f.name)}${tag(f.name)}</th>
+      <td><div class="value">${f.raw === "" ? '<span class="muted">blank</span>' : show(f.raw)}</div></td>
+      <td><div class="value">${f.dropped ? '<span class="muted">column removed</span>' : show(f.clean)}</div></td></tr>`).join("")}</tbody></table>
+    <h4 class="mt-4 h3">Columns the pipeline added</h4>
+    <table class="table mt-2"><tbody>${added.map(([k, v]) => `<tr><th scope="row">${esc(k)}${tag(k)}</th><td><div class="value">${show(v)}</div></td></tr>`).join("")}</tbody></table>`;
+}
+
 function benchmarkCharts(bench) {
   const cases = [
     ["csv_full", "CSV, everything"], ["csv_pruned_filtered", "CSV, 4 columns then filter"],
@@ -111,12 +151,15 @@ function inspector(tables) {
 
 (async () => {
   try {
-    const [log, bench, overview] = await Promise.all([api("/api/pipeline"), api("/api/benchmark"), api("/api/overview")]);
+    const [log, bench, overview, records] = await Promise.all(
+      [api("/api/pipeline"), api("/api/benchmark"), api("/api/overview"), api("/api/samples")]);
     await fontsReady;
     steps = log;
     totalRows = overview.objects;
     renderFlow(overview, bench);
     renderList();
+    samples = records;
+    renderRecords();
     benchmarkCharts(bench);
     inspector(await api("/api/db/schema"));
   } catch (error) { showError(error); }
@@ -127,3 +170,8 @@ $("#step-list").addEventListener("click", (e) => {
   const button = e.target.closest("[data-step]");
   if (button) selectStep(Number(button.dataset.step));
 });
+$("#record-list").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-record]");
+  if (button) selectRecord(Number(button.dataset.record));
+});
+$("#only-changed").addEventListener("change", () => { if (samples.length) selectRecord(currentRecord); });
