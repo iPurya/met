@@ -77,3 +77,9 @@ def test_nuance_counts_compare_raw_with_cleaned():
     assert got[("artist_end", "after", "no year")] == 2
     assert got[("gender", "naive", "Male (fabricated)")] == 2
     assert got[("gender", "pipeline", "Not recorded")] == 2
+
+
+def test_scatter_sample_holds_owned_objects_with_both_years(small_db):
+    sample = rows(small_db, "select department, made, acquired from summary_scatter order by made")
+    assert len(sample) == rows(small_db, "select sum(with_both) from summary_kpis")[0][0]  # fewer than 50,000: all
+    assert all(m is not None and a is not None for _, m, a in sample)

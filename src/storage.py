@@ -12,6 +12,7 @@ ALL = "(All departments)"
 HEAT_EDGES = np.concatenate([[-10**7], np.arange(-3000, 1500, 100), np.arange(1500, 1800, 25),
                              np.arange(1800, 2031, 5)])
 ACQ_BIN = 5
+SCATTER_N = 50_000
 FLAGS = ["date_order_error", "made_after_acquired", "artist_born_after_object", "bce_sign_suspect",
          "accession_year_corrected", "date_text_conflict"]
 OWNED = "ownership = 'owned'"  # acquisition charts count what the museum owns, not loans or promised gifts
@@ -118,6 +119,9 @@ def build_summaries(con: sqlite3.Connection) -> None:
     heat.loc[heat["x_index"].eq(0), "x_start"] = pd.NA
     heat["x_end"] = HEAT_EDGES[heat["x_index"] + 1]
     _save(con, "summary_hexbin", heat)
+    # A fixed random sample for the "what a scatter plot would show" view: enough points to overplot, small to send.
+    sample = both.sample(n=min(SCATTER_N, len(both)), random_state=0)
+    _save(con, "summary_scatter", sample[["department", "made", "acquired"]])
 
     # How long after it was made did an object reach the museum? Quartiles per department, for the story text.
     gap = pd.concat([both, both.assign(department=ALL)]).assign(gap=lambda d: d["acquired"] - d["made"])
@@ -157,7 +161,8 @@ def build_summaries(con: sqlite3.Connection) -> None:
                         ("summary_department_area", "department, q"), ("summary_culture_decade", "department"),
                         ("summary_cultures", "n"), ("summary_acquisitions", "department, year"),
                         ("summary_acquisitions", "n"), ("summary_quality", "flag, n"),
-                        ("summary_nuances", "nuance, department"), ("summary_gap", "department")]:
+                        ("summary_nuances", "nuance, department"), ("summary_gap", "department"),
+                        ("summary_scatter", "department")]:
         con.execute(f"CREATE INDEX ix_{table}_{spec.replace(', ', '_')} ON {table} ({spec})")
 
     # Keyword search over titles and artist names (prefix matching, accent-insensitive).
