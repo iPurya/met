@@ -8,6 +8,8 @@ MetObjects.csv (341 MB, read only)
   └─ src/clean_pipeline.py ─ 28 logged, vectorized steps
        ├─ outputs/met_cleaned.parquet   typed, Snappy-compressed
        ├─ outputs/pipeline_log.json     problem, impact, judgment call, code and before/after per step
+       ├─ outputs/record_samples.json   one whole record per step: raw CSV fields against the cleaned row
+       ├─ outputs/sample_raw.csv        those records exactly as in MetObjects.csv (a small messy sample)
        ├─ outputs/met_museum.db         core tables + summary tables + keyword index
        └─ CLEANING_REPORT.md
             └─ run_app.py ─ FastAPI, every chart and search queries met_museum.db
@@ -62,8 +64,8 @@ from public CDNs, so the browser needs an internet connection.
 
 | Page | What it shows |
 |---|---|
-| Pipeline walkthrough (`/`) | Architecture flow, all 28 steps with problem, impact, judgment call, code and before/after records, Parquet benchmark, live database schema |
-| Story dashboard (`/dashboard`) | Creation-year by acquisition-year density, log-area violins, culture streamgraph, three nuance charts, department filter |
+| Pipeline walkthrough (`/`) | Architecture flow, one messy record per problem (raw CSV against cleaned, invisible characters shown), all 28 steps with problem, impact, judgment call, code and before/after records, Parquet benchmark, live database schema |
+| Story dashboard (`/dashboard`) | Creation-year by acquisition-year density (with a scatter view of a 50,000-object sample, to show why density), log-area violins, culture streamgraph, three nuance charts, department filter |
 | Object explorer (`/explorer`) | Paginated search by department, culture, year range, quality flag and keyword |
 | Alerts (`/alerts`) | Acquisition spikes and data-quality alerts, acknowledge/resolve, custom watch rules |
 
@@ -74,7 +76,8 @@ API reference: <http://127.0.0.1:8000/api/docs>.
 - **Core:** `objects`, `artists`, `object_artists`, `dimensions`, `tags`, `quality_alerts`, `department_sparsity`
 - **Summaries** (built last by `src/storage.py`): `summary_kpis`, `summary_hexbin`, `summary_department_area`,
   `summary_culture_decade`, `summary_cultures`, `summary_acquisitions`, `summary_quality`, `summary_nuances`,
-  `summary_gap` (years from making to acquisition, owned objects only)
+  `summary_gap` (years from making to acquisition, owned objects only), `summary_scatter` (fixed random sample of
+  50,000 owned objects for the scatter view)
 - **Search:** `object_search` (SQLite FTS5 over titles and artist names)
 - **User data:** `watch_rules` and alert statuses. A pipeline rebuild carries them over.
 
