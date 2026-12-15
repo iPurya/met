@@ -26,6 +26,17 @@ def test_pipeline_benchmark_and_live_schema(client):
     assert "object_search_data" not in tables
 
 
+def test_record_samples_endpoint(client, tmp_path):
+    assert client.get("/api/samples").status_code == 404
+
+    samples = [{"object_id": 2, "step_number": 1,
+                "fields": [{"name": "title", "raw": "Vase\u200b", "clean": "Vase", "changed": True}]}]
+    (tmp_path / "record_samples.json").write_text(json.dumps(samples, ensure_ascii=False), encoding="utf-8")
+    response = client.get("/api/samples")
+    assert response.status_code == 200
+    assert response.json() == samples
+
+
 def test_dashboard_follows_department_filter(client):
     assert client.get("/api/dashboard/kpis").json()["objects"] == 4
     assert client.get("/api/dashboard/kpis", params={"department": "Egypt"}).json()["objects"] == 2
