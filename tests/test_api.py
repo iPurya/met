@@ -60,6 +60,17 @@ def test_dashboard_follows_department_filter(client):
     assert {(r["stage"], r["bucket"]) for r in nu["gender"]} == {("naive", "Male (fabricated)"), ("pipeline", "Not recorded")}
 
 
+def test_scatter_pairs_years_and_filters_by_department(client):
+    points = client.get("/api/dashboard/scatter").json()
+    assert points["population"] == 3
+    assert sorted(zip(points["made"], points["acquired"], strict=True)) == [
+        (-5000, 1889), (1850, 1910), (1999, 2024),
+    ]
+
+    egypt = client.get("/api/dashboard/scatter", params={"department": "Egypt"}).json()
+    assert egypt == {"made": [-5000], "acquired": [1889], "population": 1}
+
+
 def test_cultures_fold_tail_into_other(client):
     got = client.get("/api/dashboard/cultures", params={"top": 1}).json()
     assert [s["culture"] for s in got["series"]][-1] == "Other"
