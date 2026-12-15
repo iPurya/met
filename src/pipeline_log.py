@@ -71,3 +71,36 @@ class StepLogger:
                                         default=lambda o: o.item() if hasattr(o, "item") else str(o)),
                              encoding="utf-8")
         print(f"step {entry['step_number']:>2} | {entry['rows_affected']:>7,} rows | {name}", flush=True)
+
+
+def record_samples(entries: list, raw: pd.DataFrame, clean: pd.DataFrame) -> tuple[list, pd.DataFrame]:
+    """One whole record per step (the first sample no earlier step showed): raw CSV fields against the cleaned row.
+
+    Returns the JSON-ready records and the raw rows exactly as loaded, for a small messy sample on disk.
+    """
+    chosen = {}
+    for e in entries:
+        fresh = [k for k, s in enumerate(e["before_samples"]) if s["object_id"] not in chosen]
+        if fresh:
+            k = fresh[0]
+            chosen[e["before_samples"][k]["object_id"]] = (e, {"before": e["before_samples"][k],
+                                                               "after": e["after_samples"][k]})
+    pos = pd.Series(clean.index, index=clean["object_id"]).loc[list(chosen)].to_numpy()
+    shared = list(raw.columns)  # a column the pipeline dropped shows as missing on the clean side
+    dropped = [c for c in shared if c not in clean.columns]
+    added = [c for c in clean.columns if c not in raw.columns]
+    before, after = raw.loc[pos, shared], clean.reindex(columns=shared).loc[pos]
+    as_text = after.astype("string")
+    # A blank cell that became a true missing value is a type change, not an edit worth highlighting.
+    changed = as_text.ne(before.astype("string")).fillna(True) & ~(as_text.isna() & before.eq(""))
+    for c in after.select_dtypes("datetime").columns:  # text parsed into a timestamp: same moment, new type
+        changed[c] = pd.to_datetime(before[c], format="mixed", errors="coerce").ne(after[c])
+    out = [{"object_id": oid, "step_number": e["step_number"], "step_name": e["step_name"], "step_sample": sample,
+            "title": a["title"], "department": a["department"],
+            "step_fields": list(dict.fromkeys([*e["before_samples"][0]["values"], *e["after_samples"][0]["values"]])),
+            "fields": [{"name": c, "raw": r[c], "clean": a[c], "changed": bool(d[c]), "dropped": c in dropped}
+                       for c in shared],
+            "added": {k: v for k, v in extra.items() if v is not None}}
+           for (oid, (e, sample)), r, a, d, extra in zip(chosen.items(), records(before), records(after),
+                                               changed.to_dict("records"), records(clean.loc[pos, added]))]
+    return out, raw.loc[pos]

@@ -5,6 +5,7 @@ Reads MetObjects.csv (never writes it). Produces outputs/{met_cleaned.parquet, m
 pipeline_log.json} and CLEANING_REPORT.md.
 """
 import hashlib
+import json
 import inspect
 import re
 import time
@@ -16,7 +17,7 @@ import pandas as pd
 import alerts as A
 import transforms as T
 from nuances import nuance_counts
-from pipeline_log import StepLogger, code_snippet, records
+from pipeline_log import StepLogger, code_snippet, record_samples, records
 from report import write_report
 from storage import write_database, write_parquet
 
@@ -56,6 +57,7 @@ def n(value) -> str:
 class Pipeline:
     def __init__(self):
         self.df = pd.read_csv(RAW, dtype=str, keep_default_na=False, encoding="utf-8-sig", low_memory=False)
+        self.header = list(self.df.columns)  # the CSV's own column names, for the raw sample file
         self.df.columns = [snake(c) for c in self.df.columns]
         self.df["object_id"] = self.df["object_id"].astype("int64")
         self.raw = self.df.copy()  # copy-on-write: cheap until a column is replaced
@@ -689,6 +691,13 @@ class Pipeline:
         self.stats["alerts_by_rule"] = out["rule"].value_counts().to_dict()
         return out
 
+    def write_samples(self):
+        """A whole record per problem, raw against clean, for the pipeline page; the raw rows also go to a CSV."""
+        samples, raw_rows = record_samples(self.log.entries, self.raw, self.df)
+        (OUT / "record_samples.json").write_text(
+            json.dumps(samples, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        raw_rows.set_axis(self.header, axis=1).to_csv(OUT / "sample_raw.csv", index=False, encoding="utf-8-sig")
+
     def database_tables(self, alerts: pd.DataFrame) -> dict:
         df, long = self.df, self.tables["artist_long"]
         key = (long["artist_ulan_url"].mask(long["artist_ulan_url"].eq(""))
@@ -731,6 +740,7 @@ class Pipeline:
         ]:
             method()
         alerts = self.build_alerts()
+        self.write_samples()
         self.stats["clean_columns"] = self.df.shape[1]
         print("writing parquet ...", flush=True)
         write_parquet(self.df, OUT / "met_cleaned.parquet")
