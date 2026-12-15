@@ -128,6 +128,11 @@ def create_app(db_path: Path, outputs_dir: Path, allowed_hosts: tuple[str, ...] 
         with db() as con:
             return Q.heatmap(con, department)
 
+    @app.get("/api/dashboard/scatter")
+    def scatter(department: Optional[str] = None):
+        with db() as con:
+            return Q.scatter(con, department)
+
     @app.get("/api/dashboard/area")
     def area(department: Optional[str] = None):
         with db() as con:

@@ -68,6 +68,14 @@ def heatmap(con, department=None) -> dict:
             "coverage": {"used": totals["with_both"], "total": totals["objects"]}}
 
 
+def scatter(con, department=None) -> dict:
+    """The fixed random sample behind the scatter view, as two parallel arrays."""
+    where, args = _dept(department)
+    points = con.execute(f"SELECT made, acquired FROM summary_scatter{_where(where)}", args).fetchall()
+    return {"made": [p[0] for p in points], "acquired": [p[1] for p in points],
+            "population": kpis(con, department)["with_both"]}
+
+
 def area(con, department=None) -> dict:
     wanted = [department, ALL] if department else None
     where, args = ([f"department IN ({', '.join('?' * len(wanted))})"], wanted) if wanted else ([], [])

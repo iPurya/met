@@ -3,6 +3,9 @@ let areaData = null;
 let streamData = null;
 let areaScale = "log";
 let stackMode = "stream";
+let heatView = "density";
+let heatData = null;
+let scatterData = null;
 let requestId = 0;
 
 const yearLabel = (y) => y < 0 ? `${-y} BCE` : String(y);
@@ -42,15 +45,22 @@ function heatmap(data) {
     return i - 0.5 + (year - edges[i]) / (edges[i + 1] - edges[i]);
   };
   const years = [1870, 1900, 1925, 1950, 1975, 2000, 2025];
+  /* Scatter view: the same uneven column scale, everything before 3000 BCE at the first column's centre. */
+  const dots = heatView === "scatter" && scatterData;
+  const main = dots
+    ? { type: "scattergl", mode: "markers", x: scatterData.made.map((y) => y < edges[1] ? 0 : position(y)),
+        y: scatterData.acquired, marker: { color: SERIES[0], size: 4 }, name: `${fmt(scatterData.made.length)} random objects`,
+        hovertemplate: "Made %{customdata}<br>Acquired %{y}<extra></extra>", customdata: scatterData.made.map(yearLabel) }
+    : { type: "heatmap", x: xs, y: span.map((y) => y + 2), z, text, hovertemplate: "%{text}<extra></extra>",
+        colorscale: [[0, "#1d3b66"], [0.5, "#2b79d4"], [1, "#d8ebff"]], hoverongaps: false,
+        colorbar: { title: { text: "objects" }, tickvals: [0, 1, 2, 3, 4], ticktext: ["1", "10", "100", "1k", "10k"], thickness: 12 } };
   Plotly.react("heatmap", [
-    { type: "heatmap", x: xs, y: span.map((y) => y + 2), z, text, hovertemplate: "%{text}<extra></extra>",
-      colorscale: [[0, "#1d3b66"], [0.5, "#2b79d4"], [1, "#d8ebff"]], hoverongaps: false,
-      colorbar: { title: { text: "objects" }, tickvals: [0, 1, 2, 3, 4], ticktext: ["1", "10", "100", "1k", "10k"], thickness: 12 } },
+    main,
     { type: "scatter", mode: "lines", x: years.map(position), y: years, line: { color: "#d6ae62", width: 2 },
       hoverinfo: "skip", name: "Acquired the year it was made" },
   ], layout({
     showlegend: true, legend: { orientation: "h", y: 1.06 },
-    xaxis: { title: { text: "Year made" }, tickvals: ticks.map(indexOf).map((i) => i - 0.5), ticktext: ticks.map(yearLabel), tickangle: -45, showgrid: false },
+    xaxis: { title: { text: "Year made" }, range: [-0.5, columns - 0.5], tickvals: ticks.map(indexOf).map((i) => i - 0.5), ticktext: ticks.map(yearLabel), tickangle: -45, showgrid: false },
     yaxis: { title: { text: "Year acquired" }, showgrid: false },
     shapes: [1500, 1800].map((y) => ({ type: "line", x0: indexOf(y) - 0.5, x1: indexOf(y) - 0.5, y0: 0, y1: 1, yref: "paper",
       line: { color: "#a9b2c0", width: 1, dash: "dot" } })),
@@ -199,8 +209,12 @@ async function load() {
     if (mine !== requestId) return; /* a newer filter choice has already been made */
     $("#page-error").hidden = true;
     kpis(k);
+    heatData = heat;
+    scatterData = heatView === "scatter" ? await api("/api/dashboard/scatter", { department }) : null;
+    if (mine !== requestId) return;
     heatmap(heat);
     heatmapFinding(heat.gap, department);
+    scatterNote();
     areaData = area;
     areaChart();
     areaFinding(department);
@@ -224,6 +238,24 @@ function toggle(attribute, apply) {
     apply(button.dataset[attribute]);
   }));
 }
+function scatterNote() {
+  $("#scatter-note").innerHTML = heatView !== "scatter" || !scatterData ? "" : `Scatter view: a fixed random
+    <strong>${pct(scatterData.made.length, scatterData.population)}</strong> of the ${fmt(scatterData.population)} objects,
+    so it is drawn with fewer dots than the density view counts. Even so, the dots merge into one solid block from 1800
+    onward: the place where most of the collection sits looks the same as a place with a few hundred objects.`;
+}
+
+toggle("view", async (value) => {
+  heatView = value;
+  const department = $("#department").value;
+  try {
+    const points = value === "scatter" ? await api("/api/dashboard/scatter", { department }) : null;
+    if (department !== $("#department").value || value !== heatView) return; /* a newer choice won */
+    scatterData = points;
+    if (heatData) heatmap(heatData);
+    scatterNote();
+  } catch (error) { showError(error); }
+});
 toggle("scale", (value) => { areaScale = value; if (areaData) areaChart(); });
 toggle("stack", (value) => { stackMode = value; if (streamData) stream(); });
 $("#department").addEventListener("change", load);

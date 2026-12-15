@@ -11,16 +11,22 @@
 
 <section class="exhibit">
   <div class="panel pad">
-    <h2 class="h2">Year made against year acquired</h2>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="h2">Year made against year acquired</h2>
+      <div><button class="button-quiet" data-view="density" aria-pressed="true">Density</button>
+        <button class="button-quiet" data-view="scatter" aria-pressed="false">Scatter</button></div>
+    </div>
     <div class="chart" id="heatmap" style="height:540px"></div>
     <p class="finding mt-3" id="heatmap-finding" aria-live="polite"></p>
+    <p class="muted mt-2" id="scatter-note" aria-live="polite"></p>
   </div>
   <aside class="label">
     <h3 class="h3">Density of 500,000 objects</h3>
     <div class="coverage" data-coverage="heatmap"></div>
     <details open><summary>Why this chart?</summary>
       <p>A scatter plot would stack hundreds of thousands of points on top of each other, so one dot and ten thousand
-        dots look the same. Binning and colouring by log count shows where the collection really sits.</p>
+        dots look the same. Binning and colouring by log count shows where the collection really sits. Switch to
+        Scatter to see the same data drawn as dots.</p>
       <p>Columns are 100 years wide before 1500, 25 years to 1800, then 5 years, so antiquity and the modern era both
         stay readable. Compare colour within one of those ranges, not across them. Everything before 3000 BCE shares
         the first column. The line marks objects acquired the year they were made.</p>
